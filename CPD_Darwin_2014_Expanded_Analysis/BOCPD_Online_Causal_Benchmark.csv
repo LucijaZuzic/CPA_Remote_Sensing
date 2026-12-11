@@ -1,0 +1,4 @@
+Configuration,Severe_Events,True_Positives,False_Alarms,Recall_Pct,Precision_Pct,FAR_per_Day,Median_Lead_min,IQR_Lead_min
+Single-Channel BOCPD (|Bz| only),143,2,81,1.3986013986013985,2.4096385542168677,0.22252747252747251,237.5,2.5
+Single-Channel BOCPD (ap),143,0,1,0,0,0.0027472527472527475,NA,NA
+"Coincidence BOCPD (>= 2 of -Bx, |Bz|, ap)",143,0,13,0,0,0.03571428571428571,NA,NA

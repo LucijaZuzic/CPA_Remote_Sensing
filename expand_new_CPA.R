@@ -1,20 +1,21 @@
 # Clear environment
 rm(list = ls())
 
-## Expanded Statistical & Physical Analysis for Žužić et al. manuscript
-## Builds directly on the outputs of make_time_series_Darwin_error.R, new_CPA.R, and print_tables_RS.R
+## Complete Expanded Statistical, Day-Shuffle Surrogate, Figure-Generation, and Causal BOCPD Script
+## Replaces delayed retrospective Dst with continuously monitored planetary ap (lowercase)
 
 library(tidyverse)
 library(data.table)
 library(lubridate)
 library(readr)
 library(stringr)
+library(geosphere)
+library(maps)
 library(fitdistrplus)
 library(gridExtra)
 library(scales)
 library(extrafont)
 
-# Avoid namespace conflicts
 filter <- dplyr::filter
 select <- dplyr::select
 
@@ -37,43 +38,46 @@ getCurrentFileLocation <- function() {
 setwd(getCurrentFileLocation())
 loadfonts(device = "pdf", quiet = TRUE)
 
-# Create output directory for expanded analysis
-exp_dir <- "CPD_Darwin_2014_Expanded_Analysis"
+exp_dir     <- "CPD_Darwin_2014_Expanded_Analysis"
 dir.create(exp_dir, showWarnings = FALSE)
-
-# Optional: if Definitions/ folder exists for LaTeX compilation, update plots there too
-def_dir <- "Definitions"
+def_dir     <- "Definitions"
 has_def_dir <- dir.exists(def_dir)
 
+copy_to_definitions <- function(file_path) {
+  if (has_def_dir && file.exists(file_path)) {
+    file.copy(file_path, file.path(def_dir, basename(file_path)), overwrite = TRUE)
+  }
+}
+
+while (sink.number() > 0) sink()
 sink(file.path(exp_dir, "Expanded_CPA_Analysis_Log.txt"), split = TRUE)
 
-# Shared publication theme matching make_time_series_Darwin_error.R
 bigger_theme <- theme_classic(base_size = 18) +
   theme(
-    plot.title   = element_text(hjust = 0.5, size = 18, color = "black", face = "bold"),
-    axis.title   = element_text(size = 18, color = "black"),
-    axis.text    = element_text(size = 16, color = "black"),
-    axis.ticks   = element_line(color = "black", linewidth = 0.8),
-    axis.line    = element_line(color = "black", linewidth = 0.8),
-    legend.text  = element_text(size = 15, color = "black"),
-    legend.title = element_text(size = 16, color = "black", face = "bold"),
+    plot.title   = element_text(hjust = 0.5, size = 18, colour = "black", face = "bold"),
+    axis.title   = element_text(size = 18, colour = "black"),
+    axis.text    = element_text(size = 16, colour = "black"),
+    axis.ticks   = element_line(colour = "black", linewidth = 0.8),
+    axis.line    = element_line(colour = "black", linewidth = 0.8),
+    legend.text  = element_text(size = 15, colour = "black"),
+    legend.title = element_text(size = 16, colour = "black", face = "bold"),
     panel.border = element_rect(colour = "black", fill = NA, linewidth = 0.8),
-    strip.text   = element_text(size = 16, color = "black", face = "bold")
+    strip.text   = element_text(size = 16, colour = "black", face = "bold")
   )
 
 # ==============================================================================
-# Helper Functions (Math Italic Labels, LaTeX Tables, and CP Linking)
+# Helper Functions (Math Italic Labels, Comma Axes, LaTeX Tables, CP Linking)
 # ==============================================================================
 
-# Returns R plotmath expressions with LaTeX-style math italic for variables
 math_label_vec <- c(
-  "GPS Error"        = "italic(e)[italic(H)]",
+  "GPS Error"        = "tilde(italic(e))[italic(H)]",
   "horizontal_error" = "italic(e)[italic(H)]",
-  "Bx"               = "italic(B)[italic(x)]",
-  "By"               = "italic(B)[italic(y)]",
-  "Bz"               = "italic(B)[italic(z)]",
-  "TEC"              = "TEC",
-  "Dst"              = "Dst",
+  "Bx"               = "tilde(italic(B))[italic(x)]",
+  "By"               = "tilde(italic(B))[italic(y)]",
+  "Bz"               = "tilde(italic(B))[italic(z)]",
+  "VTEC"             = "widetilde(italic(VTEC))",
+  "TEC"              = "widetilde(italic(VTEC))",
+  "ap"               = "italic(ap)",
   "Kp"               = "italic(Kp)"
 )
 
@@ -82,107 +86,83 @@ parse_math_labels <- function(x) {
   parse(text = mapped)
 }
 
-get_comp_expr <- function(comp) {
-  switch(as.character(comp),
-         "Bx"  = expression(italic(B)[italic(x)]),
-         "By"  = expression(italic(B)[italic(y)]),
-         "Bz"  = expression(italic(B)[italic(z)]),
-         "TEC" = expression(TEC),
-         "Dst" = expression(Dst),
-         expression(italic(B))
-  )
-}
-
-format_latex_var <- function(val) {
+format_latex_var <- function(val, tilde_resid = FALSE) {
   val_chr <- as.character(val)
-  dplyr::case_when(
-    val_chr %in% c("horizontal_error", "horizontal error") ~ "$e_H$",
-    val_chr == "Bx"  ~ "$B_x$",
-    val_chr == "By"  ~ "$B_y$",
-    val_chr == "Bz"  ~ "$B_z$",
-    val_chr == "Kp"  ~ "$Kp$",
-    TRUE             ~ str_replace_all(val_chr, "_", " ")
-  )
+  if (tilde_resid) {
+    dplyr::case_when(
+      val_chr %in% c("horizontal_error", "horizontal error") ~ "$\\tilde{e}_H$",
+      val_chr == "Bx"   ~ "$\\tilde{B}_x$",
+      val_chr == "By"   ~ "$\\tilde{B}_y$",
+      val_chr == "Bz"   ~ "$\\tilde{B}_z$",
+      val_chr == "VTEC" ~ "$\\widetilde{VTEC}$",
+      val_chr == "ap"   ~ "$ap$",
+      val_chr == "Kp"   ~ "$Kp$",
+      TRUE              ~ str_replace_all(val_chr, "_", " ")
+    )
+  } else {
+    dplyr::case_when(
+      val_chr %in% c("horizontal_error", "horizontal error") ~ "$e_H$",
+      val_chr == "Bx"   ~ "$B_x$",
+      val_chr == "By"   ~ "$B_y$",
+      val_chr == "Bz"   ~ "$B_z$",
+      val_chr == "VTEC" ~ "$VTEC$",
+      val_chr == "ap"   ~ "$ap$",
+      val_chr == "Kp"   ~ "$Kp$",
+      TRUE              ~ str_replace_all(val_chr, "_", " ")
+    )
+  }
 }
 
 format_latex_scientific <- function(val, threshold = 2.2e-16) {
   val <- as.numeric(val)
-  if (is.na(val)) return("NA")
-  if (val < threshold) {
-    return("$< 2.2 \\times 10^{-16}$")
-  } else if (val < 0.001) {
-    sci <- sprintf("%.2e", val)
+  if (is.na(val)) return("---")
+  if (val < threshold) return("$< 2.2 \\times 10^{-16}$")
+  if (val < 0.001) {
+    sci   <- sprintf("%.2e", val)
     parts <- unlist(strsplit(sci, "e"))
-    base <- parts[1]
-    exp <- as.integer(parts[2])
-    return(paste0("$", base, " \\times 10^{", exp, "}$"))
-  } else {
-    formatted_num <- formatC(val, format = "f", digits = 4, big.mark = ",")
-    return(paste0("$", formatted_num, "$"))
+    return(paste0("$", parts[1], " \\times 10^{", as.integer(parts[2]), "}$"))
   }
+  paste0("$", formatC(val, format = "f", digits = 4, big.mark = ","), "$")
 }
 
-df_to_custom_tabularx <- function(df, caption = "Table Caption", label = "tab:my_label",
-                                  digits = 4, col_formats = NULL, file_out = NULL) {
+df_to_mdpi_tabularx <- function(df, caption = "Table Caption", label = "tab:my_label",
+                                digits = 2, col_formats = NULL, tilde_vars = FALSE, file_out = NULL) {
   nc <- ncol(df)
   col_spec <- paste0(rep("C", nc), collapse = "")
-  headers <- paste0("\\textbf{", str_replace_all(colnames(df), "_", " "), "}", collapse = " & ")
+  headers  <- paste0("\\textbf{", str_replace_all(colnames(df), "_", " "), "}", collapse = " & ")
   
   rows <- apply(df, 1, function(row) {
     formatted_cells <- sapply(seq_along(row), function(i) {
       col_name <- colnames(df)[i]
-      val <- row[i]
-      
+      val      <- row[i]
+      if (is.na(val) || val == "NA") return("---")
       if (!is.null(col_formats) && col_name %in% names(col_formats)) {
         rule <- col_formats[[col_name]]
-        if (is.function(rule)) {
-          return(rule(val))
-        } else if (is.character(rule)) {
-          if (rule == "string") {
-            return(format_latex_var(val))
-          } else if (rule == "integer") {
-            formatted_num <- format(as.integer(val), big.mark = ",", scientific = FALSE)
-            return(paste0("$", formatted_num, "$"))
-          } else {
-            digits_val <- suppressWarnings(as.integer(sub("%.([0-9]+)f.*", "\\1", rule)))
-            if (is.na(digits_val)) digits_val <- digits
-            formatted_num <- formatC(as.numeric(val), format = "f", digits = digits_val, big.mark = ",")
-            return(paste0("$", formatted_num, "$"))
-          }
-        }
+        if (is.function(rule)) return(rule(val))
+        if (rule == "string")  return(format_latex_var(val, tilde_resid = tilde_vars))
+        if (rule == "raw")     return(as.character(val))
+        if (rule == "integer") return(paste0("$", format(as.integer(val), big.mark = ",", scientific = FALSE, trim = TRUE), "$"))
+        digits_val <- suppressWarnings(as.integer(sub("%.([0-9]+)f.*", "\\1", rule)))
+        if (is.na(digits_val)) digits_val <- digits
+        return(paste0("$", formatC(as.numeric(val), format = "f", digits = digits_val, big.mark = ","), "$"))
       }
-      
-      if (!is.na(suppressWarnings(as.numeric(val)))) {
-        num_val <- as.numeric(val)
-        if (num_val == round(num_val) && abs(num_val) < 1e6) {
-          formatted_num <- format(as.integer(num_val), big.mark = ",")
-          paste0("$", formatted_num, "$")
-        } else {
-          formatted_num <- formatC(num_val, format = "f", digits = digits, big.mark = ",")
-          paste0("$", formatted_num, "$")
-        }
-      } else {
-        as.character(val)
-      }
+      as.character(val)
     })
     paste0(paste0(formatted_cells, collapse = " & "), " \\\\")
   })
-  row_string <- paste0(rows, collapse = "\n")
   
   latex_output <- sprintf(
-    "\\vspace{-3pt}
-\\begin{table}[H]
-\\caption{%s\\label{%s}}
-\\begin{tabularx}{\\textwidth}{%s}
-\\toprule
+    "\\begin{table}
+\\caption{%s}\\label{%s}
+\\begin{tabular}{%s}
+\\hline
 %s \\\\
-\\midrule
+\\hline
 %s
-\\bottomrule
-\\end{tabularx}
-\\end{table}
-\\vspace{-3pt}",
-    caption, label, col_spec, headers, row_string
+\\hline
+\\end{tabular}
+\\end{table}",
+    caption, label, paste0(rep("c", nc), collapse = ""), headers, paste0(rows, collapse = "\n")
   )
   
   if (!is.null(file_out)) {
@@ -192,10 +172,17 @@ df_to_custom_tabularx <- function(df, caption = "Table Caption", label = "tab:my
   return(latex_output)
 }
 
+draw_comma_axes <- function(side_vec = c(1, 2)) {
+  for (s in side_vec) {
+    ticks <- axTicks(s)
+    labs  <- format(ticks, big.mark = ",", scientific = FALSE, trim = TRUE)
+    axis(s, at = ticks, labels = labs)
+  }
+}
+
 link_cause_effect_cps <- function(cause_cps_sec, effect_cps_sec, max_lag_sec) {
-  cause_cps_sec  <- sort(na.omit(unique(as.numeric(cause_cps_sec))))
-  effect_cps_sec <- sort(na.omit(unique(as.numeric(effect_cps_sec))))
-  
+  cause_cps_sec  <- sort(na.omit(as.numeric(cause_cps_sec)))
+  effect_cps_sec <- sort(na.omit(as.numeric(effect_cps_sec)))
   if (length(cause_cps_sec) == 0 || length(effect_cps_sec) == 0) return(tibble())
   
   candidates <- expand_grid(
@@ -236,106 +223,135 @@ link_cause_effect_cps <- function(cause_cps_sec, effect_cps_sec, max_lag_sec) {
     )
 }
 
-# Helper to draw base-R axes with comma-formatted thousands (e.g. 1,000 instead of 1000)
-draw_comma_axes <- function(side_vec = c(1, 2)) {
-  for (s in side_vec) {
-    ticks <- axTicks(s)
-    labs  <- format(ticks, big.mark = ",", scientific = FALSE, trim = TRUE)
-    axis(s, at = ticks, labels = labs)
-  }
-}
-
-copy_to_definitions <- function(file_path) {
-  if (has_def_dir && file.exists(file_path)) {
-    file.copy(file_path, file.path(def_dir, basename(file_path)), overwrite = TRUE)
-  }
+# Exact Jacobian-adjusted AIC fitting (avoids optim finite-difference overflow on large second values)
+fit_best_delay_dist <- function(delays_sec) {
+  d_pos <- pmax(as.numeric(delays_sec), 1.0)
+  n_d   <- length(d_pos)
+  scale_factor <- 1000.0
+  d_scaled     <- d_pos / scale_factor
+  jacobian_aic <- 2.0 * n_d * log(scale_factor)
+  
+  aic_weib <- tryCatch(fitdist(d_scaled, "weibull")$aic + jacobian_aic, error = function(e) Inf)
+  aic_gam  <- tryCatch(fitdist(d_scaled, "gamma")$aic   + jacobian_aic, error = function(e) Inf)
+  aic_norm <- tryCatch(fitdist(d_pos,    "norm")$aic,                   error = function(e) Inf)
+  
+  aics <- c(Weibull = aic_weib, Gamma = aic_gam, Normal = aic_norm)
+  names(which.min(aics))
 }
 
 # ==============================================================================
-# 1. Expanded Descriptive Statistics & Correlation Analysis (including TEC & Dst)
+# 0. Figure 1: Regional Station Map (Darwin IGS and Kakadu INTERMAGNET)
 # ==============================================================================
 cat("\n==============================================================================\n")
-cat("1. Expanded Descriptive Statistics & Correlation Matrix (GPS, Bx, By, Bz, TEC, Dst)\n")
+cat("0. Generating Figure 1: Regional Station Map (Darwin & Kakadu)\n")
 cat("==============================================================================\n")
 
-epoch_bin_sec <- 300
-cause_cols <- c("Bx", "By", "Bz", "TEC", "Dst")
+aus_map <- map_data("world", region = "Australia")
+stations_df <- tibble(
+  Station = c("Darwin IGS GNSS (darw)\n12.844°S, 131.133°E",
+              "Kakadu INTERMAGNET (KDU)\n12.686°S, 132.472°E"),
+  lon     = c(131.132744, 132.472000),
+  lat     = c(-12.843697, -12.686000),
+  nudge_y = c(-0.34, 0.34)
+)
+sep_km <- round(distGeo(c(131.132744, -12.843697), c(132.472, -12.686)) / 1000, 0)
 
-kp_csv_path <- file.path(paste0("CPD_Darwin_2014_Bx_", epoch_bin_sec), "kp_file.csv")
-merged_csv_path <- file.path(paste0("CPD_Darwin_2014_Bx_", epoch_bin_sec), "Darwin_2014_Merged_Unfiltered_GPS_Bxyz.csv")
+p_map <- ggplot() +
+  geom_polygon(data = aus_map, aes(x = long, y = lat, group = group),
+               fill = "grey92", colour = "grey35", linewidth = 0.6) +
+  geom_segment(aes(x = 131.132744, y = -12.843697, xend = 132.472, yend = -12.686),
+               colour = "firebrick", linewidth = 1.2, linetype = "dashed") +
+  geom_point(data = stations_df, aes(x = lon, y = lat), size = 4.5, shape = 21,
+             fill = c("royalblue", "darkorange"), colour = "black", stroke = 1.1) +
+  geom_label(data = stations_df, aes(x = lon, y = lat + nudge_y, label = Station),
+             size = 4.5, fontface = "bold", fill = "white", alpha = 0.9) +
+  annotate("text", x = 133.5, y = -13, label = paste0(sep_km, " km separation"),
+           colour = "firebrick", fontface = "bold", size = 5) +
+  scale_x_continuous(labels = function(x) paste0(x, "°E")) +
+  scale_y_continuous(labels = function(y) paste0(abs(y), "°S")) +
+  coord_quickmap(xlim = c(129.5, 135.0), ylim = c(-15.0, -10.8)) +
+  labs(
+    title    = "Study Region: Top End of Northern Territory, Australia",
+    subtitle = "Sub-Equatorial Region (Magnetic Dip Latitude ~ -22°)",
+    x        = "Geographic Longitude",
+    y        = "Geographic Latitude"
+  ) +
+  bigger_theme
 
-if (file.exists(kp_csv_path)) {
-  full_merged_df <- read_csv(kp_csv_path, show_col_types = FALSE)
-} else if (file.exists(merged_csv_path)) {
-  full_merged_df <- read_csv(merged_csv_path, show_col_types = FALSE)
-} else {
-  stop("Merged dataset not found. Please ensure new_CPA.R has been run at least once.")
+map_pdf <- file.path(exp_dir, "Regional_Map_Darwin_Kakadu.pdf")
+ggsave(map_pdf, plot = p_map, width = 9.5, height = 6.5, device = cairo_pdf)
+ggsave(file.path(exp_dir, "Regional_Map_Darwin_Kakadu.png"), plot = p_map, width = 9.5, height = 6.5, dpi = 300)
+copy_to_definitions(map_pdf)
+
+# ==============================================================================
+# 1. Descriptive Statistics & Correlation Matrices (All 7 Variables: e_H, Bx, By, Bz, VTEC, ap, Kp)
+# ==============================================================================
+cat("\n==============================================================================\n")
+cat("1. Descriptive Statistics & Correlation Matrices (e_H, Bx, By, Bz, VTEC, ap, Kp)\n")
+cat("==============================================================================\n")
+
+epoch_bin_sec   <- 300
+cause_cols      <- c("Bx", "By", "Bz", "VTEC", "ap")
+max_lag_default <- 14400
+
+full_merged_df <- read_csv(file.path(paste0("CPD_Darwin_2014_Bx_", epoch_bin_sec), "kp_file.csv"),
+                           show_col_types = FALSE)
+binned_det_df  <- read_csv(file.path(paste0("CPD_Darwin_2014_Bx_", epoch_bin_sec), "Darwin_2014_Binned_Detrended_300.csv"),
+                           show_col_types = FALSE)
+
+# Ensure ap column exists if reading an older cached kp_file.csv
+if (!"ap" %in% colnames(full_merged_df) && file.exists("kp_2014.txt")) {
+  kp_lines <- readLines("kp_2014.txt")
+  kp_lines <- kp_lines[!grepl("^#", kp_lines)]
+  kp_raw   <- read.table(text = kp_lines, header = FALSE)
+  kp_2014  <- kp_raw %>%
+    filter(V1 == 2014) %>%
+    select(y = V1, m = V2, d = V3,
+           ap0 = V16, ap3 = V17, ap6 = V18, ap9 = V19,
+           ap12 = V20, ap15 = V21, ap18 = V22, ap21 = V23) %>%
+    pivot_longer(cols = starts_with("ap"), names_to = "block_str", values_to = "ap") %>%
+    mutate(kp_block = as.numeric(sub("ap", "", block_str)))
+  full_merged_df <- full_merged_df %>%
+    mutate(kp_block = floor(total_seconds_day / 10800) * 3) %>%
+    left_join(kp_2014, by = c("y", "m", "d", "kp_block"))
 }
 
-vars_all <- intersect(c("horizontal_error", "Bx", "By", "Bz", "TEC", "Dst", "Kp"), colnames(full_merged_df))
+vars_all <- intersect(c("horizontal_error", "Bx", "By", "Bz", "VTEC", "ap", "Kp"), colnames(full_merged_df))
 
 desc_stats_all <- map_dfr(vars_all, function(v) {
-  x <- na.omit(as.numeric(full_merged_df[[v]]))
-  n <- length(x)
-  m <- mean(x)
-  s <- sd(x)
+  x    <- na.omit(as.numeric(full_merged_df[[v]]))
+  n    <- length(x); m <- mean(x); s <- sd(x)
   skew <- sum((x - m)^3 / s^3) / n
   kurt <- sum((x - m)^4 / s^4) / n - 3
-  
   tibble(
-    Variable = v,
-    N        = n,
-    Min      = min(x),
-    Q1       = quantile(x, 0.25),
-    Median   = median(x),
-    Mean     = m,
-    Q3       = quantile(x, 0.75),
-    Max      = max(x),
-    Variance = var(x),
-    SD       = s,
-    IQR      = IQR(x),
-    MAD      = mad(x),
-    Skewness = skew,
-    Kurtosis = kurt
+    Variable = v, N = n, Min = min(x), Q1 = quantile(x, 0.25), Median = median(x),
+    Mean = m, Q3 = quantile(x, 0.75), Max = max(x), Variance = var(x), SD = s,
+    IQR = IQR(x), MAD = mad(x), Skewness = skew, Kurtosis = kurt
   )
 })
 
 print(desc_stats_all)
 write_csv(desc_stats_all, file.path(exp_dir, "Descriptive_Statistics_All_Variables.csv"))
 
-df_to_custom_tabularx(
-  df = desc_stats_all %>% select(-N),
-  caption = "Descriptive statistics for the unfiltered 2014 Darwin dataset: GPS horizontal positioning error $e_H$ [m], geomagnetic field components ($B_x, B_y, B_z$ [nT]), ionospheric TEC [TECU], ring current index Dst [nT], and planetary $Kp$ index.",
-  label = "tab:Descriptive_Statistics_All_Variables",
-  col_formats = list(
-    "Variable" = "string", "Min" = "%.2f", "Q1" = "%.2f", "Median" = "%.2f",
-    "Mean" = "%.2f", "Q3" = "%.2f", "Max" = "%.2f", "Variance" = "%.2f",
-    "SD" = "%.2f", "IQR" = "%.2f", "MAD" = "%.2f", "Skewness" = "%.2f", "Kurtosis" = "%.2f"
-  ),
-  file_out = file.path(exp_dir, "Descriptive_Statistics_All_Variables.tex")
-)
+cor_pearson  <- cor(full_merged_df[, vars_all], use = "pairwise.complete.obs", method = "pearson")
+cor_spearman <- cor(full_merged_df[, vars_all], use = "pairwise.complete.obs", method = "spearman")
 
-# Pearson and Spearman Correlation Matrices
-cor_pearson  <- cor(full_merged_df[, vars_all], use = "complete.obs", method = "pearson")
-cor_spearman <- cor(full_merged_df[, vars_all], use = "complete.obs", method = "spearman")
-
-cat("\n--- Pearson Correlation Matrix (All Variables) ---\n")
+cat("\n--- Pearson Correlation Matrix ---\n")
 print(round(cor_pearson, 4))
-cat("\n--- Spearman Rank Correlation Matrix (All Variables) ---\n")
+cat("\n--- Spearman Rank Correlation Matrix ---\n")
 print(round(cor_spearman, 4))
 
 write_csv(as_tibble(cor_pearson, rownames = "Variable"), file.path(exp_dir, "Correlation_Matrix_Pearson.csv"))
 write_csv(as_tibble(cor_spearman, rownames = "Variable"), file.path(exp_dir, "Correlation_Matrix_Spearman.csv"))
 
 # ==============================================================================
-# 1B. Regenerate Figures 1, 2, and 3 (Unfiltered Time Series, Density, Boxplots)
-#     with LaTeX Math Italics and Comma-Formatted Thousands Labels
+# 1B. Restored Figures 2, 3, and 4 (Unfiltered Time Series, Density, Boxplots)
 # ==============================================================================
 cat("\n==============================================================================\n")
-cat("1B. Regenerating Figures 1-3 (Unfiltered Time Series, Density, Boxplots)\n")
+cat("1B. Regenerating Figures 2, 3, and 4 (Time Series, Density Plots, Boxplots)\n")
 cat("==============================================================================\n")
 
-# Figure 1: Time Series
+# Figure 2: Full-Year Time Series
 ts_pdf_path <- file.path(exp_dir, "GPS_Bxyz_DOY_Time_Series_Unfiltered.pdf")
 cairo_pdf(file = ts_pdf_path, width = 12, height = 8)
 par(mfrow = c(2, 2), mar = c(4.5, 5, 3.5, 1.5) + 0.1)
@@ -364,7 +380,7 @@ par(mfrow = c(1, 1))
 dev.off()
 copy_to_definitions(ts_pdf_path)
 
-# Figure 2: Density Plots
+# Figure 3: Empirical Kernel Density Plots
 dens_pdf_path <- file.path(exp_dir, "GPS_Bxyz_Density_Plots_Unfiltered.pdf")
 cairo_pdf(file = dens_pdf_path, width = 10, height = 8)
 par(mfrow = c(2, 2), mar = c(4.5, 5, 3.5, 1.5) + 0.1)
@@ -393,7 +409,7 @@ par(mfrow = c(1, 1))
 dev.off()
 copy_to_definitions(dens_pdf_path)
 
-# Figure 3: Boxplots
+# Figure 4: Interquartile Boxplots
 box_pdf_path <- file.path(exp_dir, "GPS_Bxyz_Boxplots_Unfiltered.pdf")
 cairo_pdf(file = box_pdf_path, width = 10, height = 8)
 par(mfrow = c(2, 2), mar = c(4.5, 5, 3.5, 1.5) + 0.1)
@@ -423,11 +439,10 @@ dev.off()
 copy_to_definitions(box_pdf_path)
 
 # ==============================================================================
-# 2. Load All Change Points & Linked Pairs Across All 5 Cause Components
-#    and Regenerate Component-Specific Figures 5-9 in exp_dir
+# 2. Load Canonical Validated Onset CPs & Build Consolidated 5x2 Figure 6
 # ==============================================================================
 cat("\n==============================================================================\n")
-cat("2. Loading Detected Change Points & Regenerating Component Figures 5-9\n")
+cat("2. Loading Canonical Onset CPs & Building Consolidated 5x2 Multi-Panel Figure 6\n")
 cat("==============================================================================\n")
 
 cp_gps_df <- read_csv(
@@ -436,229 +451,175 @@ cp_gps_df <- read_csv(
   show_col_types = FALSE
 )
 
+M_E_gps       <- nrow(cp_gps_df)
+W95_gps_sec   <- median(cp_gps_df$ci95_width_sec, na.rm = TRUE)
+W95_gps_min   <- W95_gps_sec / 60.0
+cat(sprintf("Validated GPS e_H Onset CPs: M_E = %d, Median 95%% CI Width = %.2f s (%.2f min)\n",
+            M_E_gps, W95_gps_sec, W95_gps_min))
+
 cp_cause_list     <- list()
 linked_pairs_list <- list()
-max_lag_default   <- 14400
-
-render_component_delay_plot <- function(delays_sec, delay_density, delay_mean, delay_sd, comp, max_lag_sec) {
-  par(mfrow = c(1, 2), mar = c(5, 5, 4, 2) + 0.1)
-  
-  max_lag_fmt <- format(max_lag_sec, big.mark = ",", scientific = FALSE, trim = TRUE)
-  mean_fmt    <- format(round(delay_mean, 1), big.mark = ",", nsmall = 1, scientific = FALSE, trim = TRUE)
-  sd_fmt      <- format(round(delay_sd, 1), big.mark = ",", nsmall = 1, scientific = FALSE, trim = TRUE)
-  
-  if (comp == "Bx") {
-    main_box <- bquote(bold("Boxplot of GPS Response Delays"))
-    sub_box  <- bquote("(Lag behind " * italic(B)[italic(x)] * ", max = " * .(max_lag_fmt) * " s)")
-    xlab_box <- expression(italic(B)[italic(x)] * " " %->% " GPS Horizontal Error " * italic(e)[italic(H)])
-  } else if (comp == "By") {
-    main_box <- bquote(bold("Boxplot of GPS Response Delays"))
-    sub_box  <- bquote("(Lag behind " * italic(B)[italic(y)] * ", max = " * .(max_lag_fmt) * " s)")
-    xlab_box <- expression(italic(B)[italic(y)] * " " %->% " GPS Horizontal Error " * italic(e)[italic(H)])
-  } else if (comp == "Bz") {
-    main_box <- bquote(bold("Boxplot of GPS Response Delays"))
-    sub_box  <- bquote("(Lag behind " * italic(B)[italic(z)] * ", max = " * .(max_lag_fmt) * " s)")
-    xlab_box <- expression(italic(B)[italic(z)] * " " %->% " GPS Horizontal Error " * italic(e)[italic(H)])
-  } else if (comp == "TEC") {
-    main_box <- bquote(bold("Boxplot of GPS Response Delays"))
-    sub_box  <- bquote("(Lag behind TEC, max = " * .(max_lag_fmt) * " s)")
-    xlab_box <- expression("TEC " %->% " GPS Horizontal Error " * italic(e)[italic(H)])
-  } else {
-    main_box <- bquote(bold("Boxplot of GPS Response Delays"))
-    sub_box  <- bquote("(Lag behind Dst, max = " * .(max_lag_fmt) * " s)")
-    xlab_box <- expression("Dst " %->% " GPS Horizontal Error " * italic(e)[italic(H)])
-  }
-  
-  # 1. Boxplot of response delays with comma-formatted Y axis (e.g. 2,000; 4,000; ...; 14,000)
-  boxplot(
-    delays_sec,
-    main   = "",
-    ylab   = "Response Delay [seconds]",
-    xlab   = xlab_box,
-    col    = "lightblue",
-    border = "darkblue",
-    axes   = FALSE,
-    ylim   = c(0, max_lag_sec)
-  )
-  title(main = main_box, line = 2.2)
-  mtext(sub_box, side = 3, line = 0.7, cex = 0.95, font = 2)
-  y_ticks <- seq(0, 14000, by = 2000)
-  axis(2, at = y_ticks, labels = format(y_ticks, big.mark = ",", scientific = FALSE, trim = TRUE))
-  box()
-  points(1, delay_mean, col = "red", pch = 19, cex = 1.3)
-  legend("topright", legend = c("Arithmetic Mean"), col = c("red"), pch = 19, bty = "n")
-  
-  # 2. Experimental probability density function with comma-formatted X axis
-  plot(
-    delay_density,
-    main = "",
-    xlab = "Response Delay [seconds]",
-    ylab = "Density",
-    col  = "red",
-    lwd  = 2,
-    axes = FALSE
-  )
-  title(main = bquote(bold("Experimental PDF of Response Delays")), line = 2.2)
-  mtext(bquote("(Mean = " * .(mean_fmt) * " s, SD = " * .(sd_fmt) * " s)"),
-        side = 3, line = 0.7, cex = 0.95, font = 2)
-  x_ticks <- seq(0, 14000, by = 2000)
-  axis(1, at = x_ticks, labels = format(x_ticks, big.mark = ",", scientific = FALSE, trim = TRUE))
-  axis(2, at = axTicks(2), labels = format(axTicks(2), scientific = FALSE, trim = TRUE))
-  box()
-  polygon(delay_density, col = rgb(1, 0, 0, 0.15), border = "red")
-  abline(v = delay_mean, col = "blue", lwd = 2, lty = 2)
-  legend("topright", legend = c("Experimental PDF", "Arithmetic Mean"),
-         col = c("red", "blue"), lwd = 2, lty = c(1, 2), bty = "n")
-  
-  par(mfrow = c(1, 1))
-}
 
 for (comp in cause_cols) {
   comp_dir <- paste0("CPD_Darwin_2014_", comp, "_", epoch_bin_sec)
-  cp_file  <- file.path(comp_dir, paste0("ChangePoints_Geomagnetic_", comp, "_", epoch_bin_sec, ".csv"))
-  lnk_file <- file.path(comp_dir, paste0("Linked_CP_Pairs_", comp, "_to_GPS_", epoch_bin_sec, ".csv"))
+  cp_df    <- read_csv(file.path(comp_dir, paste0("ChangePoints_Geomagnetic_", comp, "_", epoch_bin_sec, ".csv")),
+                       show_col_types = FALSE) %>%
+    mutate(Cause_Component = comp)
+  cp_cause_list[[comp]] <- cp_df
   
-  if (file.exists(cp_file)) {
-    cp_cause_list[[comp]] <- read_csv(cp_file, show_col_types = FALSE) %>%
-      mutate(Cause_Component = comp)
-  }
-  if (file.exists(lnk_file)) {
-    lnk_df <- read_csv(lnk_file, show_col_types = FALSE) %>%
-      mutate(Cause_Component = comp)
-    linked_pairs_list[[comp]] <- lnk_df
-    
-    # Regenerate Delay_Boxplot_and_Density_<comp>_to_GPS_300.pdf & .png inside exp_dir
-    delays_sec    <- lnk_df$delay_sec
-    delay_mean    <- mean(delays_sec, na.rm = TRUE)
-    delay_sd      <- sd(delays_sec, na.rm = TRUE)
-    delay_density <- density(delays_sec, from = 0, to = max_lag_default)
-    
-    pdf_out <- file.path(exp_dir, paste0("Delay_Boxplot_and_Density_", comp, "_to_GPS_", epoch_bin_sec, ".pdf"))
-    png_out <- file.path(exp_dir, paste0("Delay_Boxplot_and_Density_", comp, "_to_GPS_", epoch_bin_sec, ".png"))
-    
-    cairo_pdf(file = pdf_out, width = 11, height = 5.5)
-    render_component_delay_plot(delays_sec, delay_density, delay_mean, delay_sd, comp, max_lag_default)
-    dev.off()
-    copy_to_definitions(pdf_out)
-    
-    png(filename = png_out, width = 11, height = 5.5, units = "in", res = 300)
-    render_component_delay_plot(delays_sec, delay_density, delay_mean, delay_sd, comp, max_lag_default)
-    dev.off()
-  }
+  linked_pairs_list[[comp]] <- link_cause_effect_cps(
+    cause_cps_sec  = cp_df$cp_time_sec,
+    effect_cps_sec = cp_gps_df$cp_time_sec,
+    max_lag_sec    = max_lag_default
+  ) %>% mutate(Cause_Component = comp)
 }
 
 all_cause_cps_df    <- bind_rows(cp_cause_list)
 all_linked_pairs_df <- bind_rows(linked_pairs_list) %>%
   mutate(Cause_Component = factor(Cause_Component, levels = cause_cols))
 
-# ==============================================================================
-# 3. Statistical Hypothesis Testing & Monte Carlo Null Model for CP Linking
-# ==============================================================================
-cat("\n==============================================================================\n")
-cat("3. Hypothesis Testing & Monte Carlo Permutation Test for Cause-Effect CP Linking\n")
-cat("==============================================================================\n")
-
 kw_test    <- kruskal.test(delay_sec ~ Cause_Component, data = all_linked_pairs_df)
 anova_test <- summary(aov(delay_sec ~ Cause_Component, data = all_linked_pairs_df))
-
 cat(sprintf("Kruskal-Wallis test across 5 components: chi-squared = %.4f, df = %d, p-value = %.4g\n",
             kw_test$statistic, kw_test$parameter, kw_test$p.value))
 print(anova_test)
 
+# Write Manuscript_Scalars.tex for automatic LaTeX import
+kw_p_latex <- if (kw_test$p.value < 0.001) {
+  sub("^\\$(.*)\\$$", "\\1", format_latex_scientific(kw_test$p.value))
+} else {
+  formatC(kw_test$p.value, format = "f", digits = 4)
+}
+
+scalars_tex <- c(
+  sprintf("\\newcommand{\\MEgps}{%s}",      format(M_E_gps, big.mark = ",", trim = TRUE)),
+  sprintf("\\newcommand{\\WgpsCI}{%s}",     formatC(W95_gps_sec, format = "f", digits = 2, big.mark = ",")),
+  sprintf("\\newcommand{\\WgpsCImin}{%s}",  formatC(W95_gps_min, format = "f", digits = 2)),
+  sprintf("\\newcommand{\\rPehVTEC}{%s}",   formatC(cor_pearson["horizontal_error", "VTEC"],  format = "f", digits = 4)),
+  sprintf("\\newcommand{\\rSehVTEC}{%s}",   formatC(cor_spearman["horizontal_error", "VTEC"], format = "f", digits = 4)),
+  sprintf("\\newcommand{\\rPehBx}{%s}",     formatC(cor_pearson["horizontal_error", "Bx"],    format = "f", digits = 4)),
+  sprintf("\\newcommand{\\rPehap}{%s}",     formatC(cor_pearson["horizontal_error", "ap"],    format = "f", digits = 4)),
+  sprintf("\\newcommand{\\KWchisq}{%s}",    formatC(as.numeric(kw_test$statistic), format = "f", digits = 2)),
+  sprintf("\\newcommand{\\KWpval}{%s}",     kw_p_latex)
+)
+writeLines(scalars_tex, file.path(exp_dir, "Manuscript_Scalars.tex"))
+
+# Figure 6: Consolidated 5x2 Multi-Panel Plot with Plotmath Italics & Comma Axes
+comp_multi_pdf <- file.path(exp_dir, paste0("Composite_Component_Delay_Box_PDF_", epoch_bin_sec, ".pdf"))
+cairo_pdf(file = comp_multi_pdf, width = 12.5, height = 15.5)
+par(mfrow = c(5, 2), mar = c(4.2, 5.0, 3.0, 1.5) + 0.1)
+panel_letters <- c("(a)", "(b)", "(c)", "(d)", "(e)")
+
+for (idx in seq_along(cause_cols)) {
+  comp       <- cause_cols[idx]
+  delays_sec <- all_linked_pairs_df %>% filter(Cause_Component == comp) %>% pull(delay_sec)
+  n_p        <- length(delays_sec)
+  d_mean     <- mean(delays_sec)
+  d_sd       <- sd(delays_sec)
+  d_dens     <- density(delays_sec, from = 0, to = max_lag_default)
+  mean_fmt   <- format(round(d_mean, 1), big.mark = ",", nsmall = 1, trim = TRUE)
+  sd_fmt     <- format(round(d_sd, 1),   big.mark = ",", nsmall = 1, trim = TRUE)
+  plett      <- panel_letters[idx]
+  
+  title_box <- switch(comp,
+                      "Bx"   = bquote(bold(.(plett) * " " * tilde(italic(B))[italic(x)] %->% tilde(italic(e))[italic(H)] * " Onset Delay (" * italic(N) == .(n_p) * ")")),
+                      "By"   = bquote(bold(.(plett) * " " * tilde(italic(B))[italic(y)] %->% tilde(italic(e))[italic(H)] * " Onset Delay (" * italic(N) == .(n_p) * ")")),
+                      "Bz"   = bquote(bold(.(plett) * " " * tilde(italic(B))[italic(z)] %->% tilde(italic(e))[italic(H)] * " Onset Delay (" * italic(N) == .(n_p) * ")")),
+                      "VTEC" = bquote(bold(.(plett) * " " * widetilde(italic(VTEC)) %->% tilde(italic(e))[italic(H)] * " Onset Delay (" * italic(N) == .(n_p) * ")")),
+                      "ap"   = bquote(bold(.(plett) * " " * italic(ap) %->% tilde(italic(e))[italic(H)] * " Onset Delay (" * italic(N) == .(n_p) * ")"))
+  )
+  
+  boxplot(delays_sec, horizontal = TRUE, ylim = c(0, max_lag_default),
+          col = "lightblue", border = "darkblue", axes = FALSE,
+          main = title_box, xlab = "Response Delay [seconds]")
+  x_ticks <- seq(0, 14000, by = 2000)
+  axis(1, at = x_ticks, labels = format(x_ticks, big.mark = ",", scientific = FALSE, trim = TRUE))
+  box()
+  points(d_mean, 1, col = "red", pch = 19, cex = 1.4)
+  
+  plot(d_dens, col = "red", lwd = 2, axes = FALSE,
+       main = bquote(bold("Experimental PDF (Mean = " * .(mean_fmt) * " s, SD = " * .(sd_fmt) * " s)")),
+       xlab = "Response Delay [seconds]", ylab = expression("Density [s"^-1*"]"))
+  axis(1, at = x_ticks, labels = format(x_ticks, big.mark = ",", scientific = FALSE, trim = TRUE))
+  axis(2, at = axTicks(2), labels = format(axTicks(2), scientific = FALSE, trim = TRUE))
+  box()
+  polygon(d_dens, col = rgb(1, 0, 0, 0.15), border = "red")
+  abline(v = d_mean, col = "blue", lwd = 2, lty = 2)
+}
+par(mfrow = c(1, 1))
+dev.off()
+copy_to_definitions(comp_multi_pdf)
+
+# ==============================================================================
+# 3. 1,000-Run Intraday-Preserving Day-Shuffle Surrogate Null Model
+# ==============================================================================
+cat("\n==============================================================================\n")
+cat("3. 1,000-Run Intraday-Preserving Day-Shuffle Surrogate Null Model\n")
+cat("==============================================================================\n")
+
+acst_offset_sec   <- 9.5 * 3600
+active_local_days <- sort(unique(floor((cp_gps_df$cp_time_sec + acst_offset_sec) / 86400)))
+
+permute_day_surrogates <- function(cause_times_sec, effect_times_sec, max_lag_sec, n_perm = 1000) {
+  c_local_sec <- cause_times_sec + acst_offset_sec
+  c_lday      <- floor(c_local_sec / 86400)
+  c_lt_offset <- c_local_sec %% 86400
+  all_days    <- sort(unique(c(active_local_days, c_lday)))
+  
+  replicate(n_perm, {
+    perm_map      <- setNames(sample(all_days), all_days)
+    surr_c_ut_sec <- perm_map[as.character(c_lday)] * 86400 + c_lt_offset - acst_offset_sec
+    nrow(link_cause_effect_cps(surr_c_ut_sec, effect_times_sec, max_lag_sec))
+  })
+}
+
 set.seed(42)
-n_mc <- 500
-valid_doys <- unique(floor(cp_gps_df$cp_time_sec / 86400))
-
-mc_null_results <- replicate(n_mc, {
-  sim_cause_cps <- as.vector(sapply(valid_doys, function(d) d * 86400 + runif(2, 0, 86400)))
-  sim_linked    <- link_cause_effect_cps(sim_cause_cps, cp_gps_df$cp_time_sec, max_lag_default)
-  c(n_pairs = nrow(sim_linked), mean_delay = mean(sim_linked$delay_sec, na.rm = TRUE))
-})
-
-mc_null_df <- as_tibble(t(mc_null_results))
-cat(sprintf("Monte Carlo Null Model (%d runs): Expected N_pairs = %.2f +/- %.2f, Expected Mean Delay = %.2f +/- %.2f s\n",
-            n_mc, mean(mc_null_df$n_pairs), sd(mc_null_df$n_pairs),
-            mean(mc_null_df$mean_delay), sd(mc_null_df$mean_delay)))
+n_surr <- 1000
 
 hypothesis_table <- map_dfr(cause_cols, function(comp) {
+  c_df   <- all_cause_cps_df %>% filter(Cause_Component == comp)
   sub_df <- all_linked_pairs_df %>% filter(Cause_Component == comp)
   delays <- sub_df$delay_sec
   n_obs  <- length(delays)
-  n_tot  <- nrow(all_cause_cps_df %>% filter(Cause_Component == comp))
+  n_tot  <- nrow(c_df)
+  
+  surr_counts <- permute_day_surrogates(c_df$cp_time_sec, cp_gps_df$cp_time_sec, max_lag_default, n_surr)
+  p_surr      <- (sum(surr_counts >= n_obs) + 1) / (n_surr + 1)
+  z_surr      <- (n_obs - mean(surr_counts)) / sd(surr_counts)
   
   ks_res   <- ks.test(delays, "punif", 0, max_lag_default)
   wilc_res <- wilcox.test(delays, mu = max_lag_default / 2)
   
-  p_mc_n    <- (sum(mc_null_df$n_pairs >= n_obs) + 1) / (n_mc + 1)
-  z_score_n <- (n_obs - mean(mc_null_df$n_pairs)) / sd(mc_null_df$n_pairs)
-  
-  scaled_delays <- pmax(delays, 1)
-  fit_weib <- tryCatch(fitdist(scaled_delays, "weibull"), error = function(e) NULL)
-  fit_gam  <- tryCatch(fitdist(scaled_delays, "gamma"), error = function(e) NULL)
-  fit_norm <- tryCatch(fitdist(scaled_delays, "norm"), error = function(e) NULL)
-  
-  aics <- c(
-    Weibull = if (!is.null(fit_weib)) fit_weib$aic else Inf,
-    Gamma   = if (!is.null(fit_gam))  fit_gam$aic  else Inf,
-    Normal  = if (!is.null(fit_norm)) fit_norm$aic else Inf
-  )
-  best_dist <- names(which.min(aics))
-  
   tibble(
     Cause_Component = comp,
-    Total_CPs       = n_tot,
+    Onset_CPs       = n_tot,
     Linked_Pairs    = n_obs,
     Match_Rate_Pct  = 100 * n_obs / n_tot,
-    MC_Null_Pairs   = mean(mc_null_df$n_pairs),
-    Z_Score_Pairs   = z_score_n,
-    p_val_MC_Pairs  = p_mc_n,
+    Surr_Null_Pairs = mean(surr_counts),
+    Z_surr          = z_surr,
+    p_surr          = p_surr,
     KS_Stat_Unif    = as.numeric(ks_res$statistic),
     KS_p_val        = ks_res$p.value,
     Wilcox_p_val    = wilc_res$p.value,
-    Best_Fit_Dist   = best_dist
+    Best_Fit_Dist   = fit_best_delay_dist(delays)
   )
 })
-
 print(hypothesis_table)
-write_csv(hypothesis_table, file.path(exp_dir, "Hypothesis_Testing_and_MC_Null_Summary.csv"))
-
-df_to_custom_tabularx(
-  df = hypothesis_table,
-  caption = "Monte Carlo significance testing and goodness-of-fit analysis of linked Cause--Effect Change Point (CP) pairs ($x = 14,400$~s).",
-  label = "tab:Hypothesis_Testing_and_MC_Null",
-  col_formats = list(
-    "Cause_Component" = "string",
-    "Total_CPs"       = "integer",
-    "Linked_Pairs"    = "integer",
-    "Match_Rate_Pct"  = "%.2f",
-    "MC_Null_Pairs"   = "%.2f",
-    "Z_Score_Pairs"   = "%.2f",
-    "p_val_MC_Pairs"  = format_latex_scientific,
-    "KS_Stat_Unif"    = "%.4f",
-    "KS_p_val"        = format_latex_scientific,
-    "Wilcox_p_val"    = format_latex_scientific,
-    "Best_Fit_Dist"   = "string"
-  ),
-  file_out = file.path(exp_dir, "Hypothesis_Testing_and_MC_Null_Summary.tex")
-)
+write_csv(hypothesis_table, file.path(exp_dir, "Hypothesis_Testing_DayShuffle_Surrogate.csv"))
 
 # ==============================================================================
-# 4. Sensitivity Analysis to Maximum Allowed Lag Window x (1h, 2h, 3h, 4h, 6h)
+# 4. Sensitivity Analysis & ap / Kp Regime Stratification (Canonical CPs)
 # ==============================================================================
 cat("\n==============================================================================\n")
-cat("4. Sensitivity Analysis Across Maximum Allowed Lag Thresholds x\n")
+cat("4. Sensitivity Analysis & GFZ ap / Kp Activity Regime Stratification\n")
 cat("==============================================================================\n")
 
 lag_grid_sec <- c(3600, 7200, 10800, 14400, 21600)
 
-sensitivity_df <- expand_grid(
-  Cause_Component = cause_cols,
-  Max_Lag_s       = lag_grid_sec
-) %>%
+sensitivity_df <- expand_grid(Cause_Component = cause_cols, Max_Lag_s = lag_grid_sec) %>%
   pmap_dfr(function(Cause_Component, Max_Lag_s) {
     c_cps <- all_cause_cps_df %>% filter(Cause_Component == !!Cause_Component) %>% pull(cp_time_sec)
     lnk   <- link_cause_effect_cps(c_cps, cp_gps_df$cp_time_sec, Max_Lag_s)
-    
     tibble(
       Cause_Component = Cause_Component,
       Max_Lag_Hours   = Max_Lag_s / 3600,
@@ -676,206 +637,168 @@ sensitivity_df <- expand_grid(
 print(sensitivity_df)
 write_csv(sensitivity_df, file.path(exp_dir, "Sensitivity_Analysis_Max_Lag.csv"))
 
-df_to_custom_tabularx(
-  df = sensitivity_df,
-  caption = "Sensitivity analysis of linked CP pairs and response delay statistics as a function of maximum allowed lag $x \\in \\{1, 2, 3, 4, 6\\}$ hours.",
-  label = "tab:Sensitivity_Analysis_Max_Lag",
+# Activity Regime Stratification (ap_max >= 27 nT [Kp_max >= 4] vs ap_max < 27 nT [Kp_max < 4])
+daily_kp_lookup <- binned_det_df %>%
+  group_by(DOY_approx = DOY + 1) %>%
+  summarise(Kp_daily_max = max(Kp_daily_max, na.rm = TRUE), .groups = "drop")
+
+stratified_pairs_df <- all_linked_pairs_df %>%
+  left_join(daily_kp_lookup, by = "DOY_approx") %>%
+  mutate(
+    Kp_daily_max = ifelse(
+      is.na(Kp_daily_max) | is.infinite(Kp_daily_max),
+      binned_det_df$Kp_daily_max[findInterval(t_cause_B_sec, binned_det_df$total_seconds) %>% pmax(1)],
+      Kp_daily_max
+    ),
+    Regime = ifelse(Kp_daily_max >= 4,
+                    "Active/Storm ($ap_{\\max} \\ge 27$~nT)",
+                    "Quiet ($ap_{\\max} < 27$~nT)"),
+    Regime_Plot = ifelse(Kp_daily_max >= 4, "Active/Storm (ap >= 27 nT)", "Quiet (ap < 27 nT)")
+  )
+
+regime_grid <- expand_grid(
+  Cause_Component = factor(cause_cols, levels = cause_cols),
+  Regime          = c("Active/Storm ($ap_{\\max} \\ge 27$~nT)", "Quiet ($ap_{\\max} < 27$~nT)")
+)
+
+regime_summary_df <- regime_grid %>%
+  left_join(
+    stratified_pairs_df %>%
+      group_by(Cause_Component, Regime) %>%
+      summarise(
+        N_Pairs        = n(),
+        Mean_Delay_s   = mean(delay_sec, na.rm = TRUE),
+        SD_Delay_s     = sd(delay_sec, na.rm = TRUE),
+        Median_Delay_s = median(delay_sec, na.rm = TRUE),
+        IQR_Delay_s    = IQR(delay_sec, na.rm = TRUE),
+        .groups        = "drop"
+      ),
+    by = c("Cause_Component", "Regime")
+  ) %>%
+  mutate(N_Pairs = replace_na(N_Pairs, 0L))
+
+print(regime_summary_df)
+write_csv(regime_summary_df, file.path(exp_dir, "Stratified_Delay_By_ap_Regime.csv"))
+
+df_to_mdpi_tabularx(
+  df          = regime_summary_df,
+  caption     = "Directional onset response-delay statistics stratified by continuously monitored GFZ $ap$ ($Kp$) regime: Active/Storm days ($ap_{\\max} \\ge 27$~nT / $Kp_{\\max} \\ge 4$, $61$ days) versus Quiet days ($ap_{\\max} < 27$~nT / $Kp_{\\max} < 4$, $303$ active days).",
+  label       = "tab:Stratified_Delay_By_ap_Regime",
+  tilde_vars  = TRUE,
   col_formats = list(
     "Cause_Component" = "string",
-    "Max_Lag_Hours"   = "integer",
-    "Max_Lag_s"       = "integer",
+    "Regime"          = "raw",
     "N_Pairs"         = "integer",
-    "Match_Rate_Pct"  = "%.2f",
     "Mean_Delay_s"    = "%.2f",
     "SD_Delay_s"      = "%.2f",
     "Median_Delay_s"  = "%.2f",
     "IQR_Delay_s"     = "%.2f"
   ),
-  file_out = file.path(exp_dir, "Sensitivity_Analysis_Max_Lag.tex")
+  file_out    = file.path(exp_dir, "Stratified_Delay_By_ap_Regime.tex")
 )
 
 # ==============================================================================
-# 5. Stratification by Geomagnetic Activity Regime (Quiet vs. Active/Storm Days)
+# 5. Causal Sequential Bayesian Online CPD (BOCPD) Benchmark for e_H > 10 m
 # ==============================================================================
 cat("\n==============================================================================\n")
-cat("5. Stratification by GFZ Kp Geomagnetic Regime (Active Kp_max >= 4 vs Quiet Kp_max < 4)\n")
+cat("5. Causal Sequential Bayesian Online CPD (BOCPD) Benchmark for e_H > 10 m\n")
 cat("==============================================================================\n")
 
-if ("Kp_daily_max" %in% colnames(full_merged_df)) {
-  daily_kp_lookup <- full_merged_df %>%
-    group_by(DOY_approx = DOY + 1) %>%
-    summarise(
-      Kp_daily_max  = max(Kp_daily_max, na.rm = TRUE),
-      Dst_daily_min = min(Dst, na.rm = TRUE),
-      .groups = "drop"
-    ) %>%
-    mutate(
-      Regime = ifelse(Kp_daily_max >= 4, "Active/Storm (Kp >= 4)", "Quiet (Kp < 4)")
-    )
+run_online_bocpd <- function(y_vec, hazard = 1 / 72, prob_thresh = 0.65, min_sep_bins = 24) {
+  y_std <- as.numeric(scale(y_vec))
+  y_std[is.na(y_std)] <- 0
+  n <- length(y_std)
   
-  stratified_pairs_df <- all_linked_pairs_df %>%
-    left_join(daily_kp_lookup, by = "DOY_approx") %>%
-    filter(!is.na(Regime))
+  R_prob    <- c(1.0)
+  mu0 <- 0; kappa0 <- 1; alpha0 <- 1; beta0 <- 1
+  mu_params <- c(mu0); kappa_p <- c(kappa0); alpha_p <- c(alpha0); beta_p <- c(beta0)
+  alerts    <- rep(FALSE, n)
+  last_al   <- -min_sep_bins
   
-  regime_summary_df <- stratified_pairs_df %>%
-    group_by(Cause_Component, Regime) %>%
-    summarise(
-      N_Pairs        = n(),
-      Mean_Delay_s   = mean(delay_sec, na.rm = TRUE),
-      SD_Delay_s     = sd(delay_sec, na.rm = TRUE),
-      Median_Delay_s = median(delay_sec, na.rm = TRUE),
-      IQR_Delay_s    = IQR(delay_sec, na.rm = TRUE),
-      .groups        = "drop"
-    )
+  for (t in seq_len(n)) {
+    x     <- y_std[t]
+    df_v  <- 2 * alpha_p
+    scale <- sqrt(beta_p * (kappa_p + 1) / (alpha_p * kappa_p))
+    pred  <- dt((x - mu_params) / scale, df = df_v) / scale
+    
+    growth_probs <- R_prob * pred * (1 - hazard)
+    cp_prob      <- sum(R_prob * pred * hazard)
+    R_new        <- c(cp_prob, growth_probs)
+    R_new        <- R_new / sum(R_new)
+    
+    p_recent <- sum(R_new[1:min(4, length(R_new))])
+    if (p_recent > prob_thresh && (t - last_al) >= min_sep_bins && t > 24) {
+      alerts[t] <- TRUE
+      last_al   <- t
+    }
+    
+    keep_len  <- min(length(R_new), 144)
+    R_prob    <- R_new[1:keep_len] / sum(R_new[1:keep_len])
+    mu_new    <- c(mu0, (kappa_p * mu_params + x) / (kappa_p + 1))[1:keep_len]
+    kappa_new <- c(kappa0, kappa_p + 1)[1:keep_len]
+    alpha_new <- c(alpha0, alpha_p + 0.5)[1:keep_len]
+    beta_new  <- c(beta0, beta_p + (kappa_p * (x - mu_params)^2) / (2 * (kappa_p + 1)))[1:keep_len]
+    
+    mu_params <- mu_new; kappa_p <- kappa_new; alpha_p <- alpha_new; beta_p <- beta_new
+  }
+  alerts
+}
+
+al_Bx <- run_online_bocpd(-binned_det_df$Bx_resid)
+al_Bz <- run_online_bocpd(abs(binned_det_df$Bz_resid))
+al_ap <- run_online_bocpd(binned_det_df$ap)
+
+roll3 <- function(z) as.integer(stats::filter(as.numeric(z), rep(1, 3), sides = 1) > 0)
+coinc_alert <- ((roll3(al_Bx) + roll3(al_Bz) + roll3(al_ap)) >= 2)
+coinc_alert[is.na(coinc_alert)] <- FALSE
+
+eh_severe_idx  <- which(binned_det_df$horizontal_error > 10.0)
+episode_starts <- eh_severe_idx[c(TRUE, diff(eh_severe_idx) > 48)]
+
+evaluate_causal_alerts <- function(alert_vec, label_str) {
+  alert_idx <- which(alert_vec)
+  if (length(alert_idx) > 1) alert_idx <- alert_idx[c(TRUE, diff(alert_idx) >= 48)]
   
-  print(regime_summary_df)
-  write_csv(regime_summary_df, file.path(exp_dir, "Stratified_Delay_By_Kp_Regime.csv"))
-  
-  df_to_custom_tabularx(
-    df = regime_summary_df,
-    caption = "Response delay statistics stratified by geomagnetic activity regime: Active/Storm days ($Kp_{\\max} \\ge 4$, 61 days) versus Quiet days ($Kp_{\\max} < 4$, 303 active days).",
-    label = "tab:Stratified_Delay_By_Kp_Regime",
-    col_formats = list(
-      "Cause_Component" = "string",
-      "Regime"          = "string",
-      "N_Pairs"         = "integer",
-      "Mean_Delay_s"    = "%.2f",
-      "SD_Delay_s"      = "%.2f",
-      "Median_Delay_s"  = "%.2f",
-      "IQR_Delay_s"     = "%.2f"
-    ),
-    file_out = file.path(exp_dir, "Stratified_Delay_By_Kp_Regime.tex")
+  tp <- 0; leads_min <- c(); used_alerts <- rep(FALSE, length(alert_idx))
+  for (ep in episode_starts) {
+    cand <- which((ep - alert_idx) >= 3 & (ep - alert_idx) <= 48 & !used_alerts)
+    if (length(cand) > 0) {
+      best_a <- cand[length(cand)]
+      used_alerts[best_a] <- TRUE
+      tp <- tp + 1
+      leads_min <- c(leads_min, (ep - alert_idx[best_a]) * 5)
+    }
+  }
+  fa <- sum(!used_alerts)
+  tibble(
+    Configuration   = label_str,
+    Severe_Events   = length(episode_starts),
+    True_Positives  = tp,
+    False_Alarms    = fa,
+    Recall_Pct      = 100 * tp / length(episode_starts),
+    Precision_Pct   = 100 * tp / max(1, tp + fa),
+    FAR_per_Day     = fa / 364,
+    Median_Lead_min = median(leads_min, na.rm = TRUE),
+    IQR_Lead_min    = IQR(leads_min, na.rm = TRUE)
   )
 }
 
+bocpd_bench_df <- bind_rows(
+  evaluate_causal_alerts(al_Bz,       "Single-Channel BOCPD (|Bz| only)"),
+  evaluate_causal_alerts(al_ap,       "Single-Channel BOCPD (ap)"),
+  evaluate_causal_alerts(coinc_alert, "Coincidence BOCPD (>= 2 of -Bx, |Bz|, ap)")
+)
+print(bocpd_bench_df)
+write_csv(bocpd_bench_df, file.path(exp_dir, "BOCPD_Online_Causal_Benchmark.csv"))
+
 # ==============================================================================
-# 6. Publication-Ready Comparative Figures (with LaTeX Math Italics & Commas)
+# 6. Restored Comparative Figures 5, 7, 8, 9, and 10
 # ==============================================================================
 cat("\n==============================================================================\n")
-cat("6. Generating Publication-Ready Multi-Component Figures\n")
+cat("6. Generating Comparative Publication Figures 5, 7, 8, 9, and 10\n")
 cat("==============================================================================\n")
 
-# Figure 10: Combined Violin + Boxplot + Mean Comparison of Response Delays
-p_violin <- ggplot(all_linked_pairs_df, aes(x = Cause_Component, y = delay_sec / 60, fill = Cause_Component)) +
-  geom_violin(alpha = 0.35, color = "black", trim = FALSE) +
-  geom_boxplot(width = 0.22, outlier.shape = 16, outlier.size = 2, alpha = 0.85, color = "black") +
-  stat_summary(fun = mean, geom = "point", shape = 19, size = 4, color = "red") +
-  scale_x_discrete(labels = parse_math_labels) +
-  scale_y_continuous(limits = c(0, 260), breaks = seq(0, 240, by = 30), labels = label_comma()) +
-  labs(
-    title = expression(bold("Distribution of GPS Positioning Error (" * italic(e)[italic(H)] * ") Response Delays")),
-    subtitle = "Across Cause Components (Darwin, 2014)",
-    x       = "Cause Component (Change-Point Source)",
-    y       = "Response Delay [minutes]"
-  ) +
-  bigger_theme +
-  theme(
-    legend.position = "none",
-    plot.title = element_text(size = 16, face = "bold", hjust = 0.5),
-    plot.subtitle = element_text(size = 14, hjust = 0.5, margin = margin(b = 15)),
-    plot.margin = margin(t = 20, r = 20, b = 20, l = 20)
-  )
-
-violin_pdf <- file.path(exp_dir, "Combined_Delay_Violin_Boxplot_All_Components.pdf")
-ggsave(violin_pdf, plot = p_violin, width = 11, height = 7, device = cairo_pdf)
-ggsave(file.path(exp_dir, "Combined_Delay_Violin_Boxplot_All_Components.png"),
-       plot = p_violin, width = 11, height = 7, dpi = 300)
-copy_to_definitions(violin_pdf)
-
-# Figure 11: Overlaid Experimental Probability Density Functions (PDFs)
-p_dens <- ggplot(all_linked_pairs_df, aes(x = delay_sec, color = Cause_Component, fill = Cause_Component)) +
-  geom_density(alpha = 0.15, linewidth = 1.2, bounds = c(0, max_lag_default)) +
-  geom_hline(yintercept = 1 / max_lag_default, linetype = "dashed", color = "black", linewidth = 0.9) +
-  scale_x_continuous(breaks = seq(0, 14400, by = 3600),
-                     labels = c("0 (0h)", "3,600 (1h)", "7,200 (2h)", "10,800 (3h)", "14,400 (4h)")) +
-  scale_color_discrete(labels = parse_math_labels) +
-  scale_fill_discrete(guide = "none") + # Hides the redundant fill legend
-  labs(
-    title = expression(bold("Experimental PDFs of GPS Positioning Error (" * italic(e)[italic(H)] * ") Response Delays")),
-    subtitle = "vs. Uniform Null Baseline (Dashed Line)",
-    x       = "Response Delay [seconds (hours)]",
-    y       = "Probability Density",
-    color   = "Cause Component"
-  ) +
-  bigger_theme +
-  theme(
-    legend.position = "right",
-    plot.title = element_text(size = 16, face = "bold", hjust = 0.5),
-    plot.subtitle = element_text(size = 14, hjust = 0.5, margin = margin(b = 15)),
-    plot.margin = margin(t = 20, r = 20, b = 20, l = 20)
-  )
-
-pdfs_pdf <- file.path(exp_dir, "Combined_Delay_PDFs_All_Components.pdf")
-ggsave(pdfs_pdf, plot = p_dens, width = 11.5, height = 7, device = cairo_pdf)
-ggsave(file.path(exp_dir, "Combined_Delay_PDFs_All_Components.png"),
-       plot = p_dens, width = 11.5, height = 7, dpi = 300)
-copy_to_definitions(pdfs_pdf)
-
-# Figure 12: Sensitivity Curves (Matching Rate % and Mean Delay vs Max Allowed Lag x)
-p_sens1 <- ggplot(sensitivity_df, aes(x = Max_Lag_Hours, y = Match_Rate_Pct, color = Cause_Component, group = Cause_Component)) +
-  geom_line(linewidth = 1.2) +
-  geom_point(size = 3.5) +
-  scale_x_continuous(breaks = c(1, 2, 3, 4, 6), labels = label_comma()) +
-  scale_y_continuous(labels = label_comma()) +
-  scale_color_discrete(labels = parse_math_labels) +
-  labs(
-    title = expression(bold("Sensitivity of CP Linking Rate to Max Allowed Lag (" * italic(x) * ")")),
-    x     = expression("Maximum Allowed Lag " * italic(x) * " [hours]"),
-    y     = "Linked CP Pairs [% of Total CPs]",
-    color = "Cause"
-  ) +
-  bigger_theme
-
-p_sens2 <- ggplot(sensitivity_df, aes(x = Max_Lag_Hours, y = Mean_Delay_s / 60, color = Cause_Component, group = Cause_Component)) +
-  geom_line(linewidth = 1.2) +
-  geom_point(size = 3.5) +
-  scale_x_continuous(breaks = c(1, 2, 3, 4, 6), labels = label_comma()) +
-  scale_y_continuous(labels = label_comma()) +
-  scale_color_discrete(labels = parse_math_labels) +
-  labs(
-    title = expression(bold("Sensitivity of Mean Response Delay to Max Allowed Lag (" * italic(x) * ")")),
-    x     = expression("Maximum Allowed Lag " * italic(x) * " [hours]"),
-    y     = "Arithmetic Mean Delay [minutes]",
-    color = "Cause"
-  ) +
-  bigger_theme
-
-p_sens_combined <- arrangeGrob(p_sens1, p_sens2, ncol = 2)
-sens_pdf <- file.path(exp_dir, "Sensitivity_Analysis_Max_Lag_Plot.pdf")
-ggsave(sens_pdf, plot = p_sens_combined, width = 15, height = 6, device = cairo_pdf)
-ggsave(file.path(exp_dir, "Sensitivity_Analysis_Max_Lag_Plot.png"),
-       plot = p_sens_combined, width = 15, height = 6, dpi = 300)
-copy_to_definitions(sens_pdf)
-
-# Figure 13: Stratified Boxplot (Active/Storm vs Quiet Geomagnetic Conditions)
-if (exists("stratified_pairs_df")) {
-  p_strat <- ggplot(stratified_pairs_df, aes(x = Cause_Component, y = delay_sec / 60, fill = Regime)) +
-    geom_boxplot(position = position_dodge(0.8), width = 0.65, alpha = 0.85, color = "black") +
-    scale_x_discrete(labels = parse_math_labels) +
-    scale_y_continuous(labels = label_comma()) +
-    scale_fill_discrete(
-      labels = c(
-        "Active/Storm (Kp >= 4)" = expression("Active/Storm (" * italic(Kp)[max] >= 4 * ")"),
-        "Quiet (Kp < 4)"         = expression("Quiet (" * italic(Kp)[max] < 4 * ")")
-      )
-    ) +
-    labs(
-      title = expression(bold("GPS Positioning Error (" * italic(e)[italic(H)] * ") Response Delays by Geomagnetic Activity Regime")),
-      x     = "Cause Component",
-      y     = "Response Delay [minutes]",
-      fill  = expression(bold("GFZ " * italic(Kp) * " Regime"))
-    ) +
-    bigger_theme +
-    theme(legend.position = "top")
-  
-  strat_pdf <- file.path(exp_dir, "Stratified_Delay_Kp_Regime_Boxplot.pdf")
-  ggsave(strat_pdf, plot = p_strat, width = 11, height = 6.5, device = cairo_pdf)
-  ggsave(file.path(exp_dir, "Stratified_Delay_Kp_Regime_Boxplot.png"),
-         plot = p_strat, width = 11, height = 6.5, dpi = 300)
-  copy_to_definitions(strat_pdf)
-}
-
-# Figure 4: Diurnal (Time-of-Day UT) Distribution of Cause vs Effect Change Points
+# Figure 5: Diurnal UT Density with Darwin Local Noon (02:30 UT) and Units [h^-1]
 all_cps_diurnal <- bind_rows(
   cp_gps_df %>% mutate(Component = "GPS Error") %>% select(Component, cp_time_sec),
   all_cause_cps_df %>% mutate(Component = Cause_Component) %>% select(Component, cp_time_sec)
@@ -885,31 +808,145 @@ all_cps_diurnal <- bind_rows(
     Component = factor(Component, levels = c("GPS Error", cause_cols))
   )
 
-p_diurnal <- ggplot(all_cps_diurnal, aes(x = UT_Hour, color = Component, fill = Component)) +
+p_diurnal <- ggplot(all_cps_diurnal, aes(x = UT_Hour, colour = Component, fill = Component)) +
   geom_density(alpha = 0.12, linewidth = 1.1, bounds = c(0, 24)) +
-  scale_x_continuous(breaks = seq(0, 24, by = 4), limits = c(0, 24), labels = label_comma()) +
-  scale_color_discrete(labels = parse_math_labels) +
-  scale_fill_discrete(guide = "none") + # Hides the redundant fill legend
+  geom_vline(xintercept = 2.5,  linetype = "dashed", colour = "grey20", linewidth = 0.9) +
+  geom_vline(xintercept = 14.5, linetype = "dotted", colour = "grey35", linewidth = 0.9) +
+  annotate("text", x = 2.8,  y = Inf, vjust = 1.5, label = "Darwin Local Noon\n(02:30 UT / 12:00 ACST)",
+           hjust = 0, size = 4.4, fontface = "bold", colour = "grey15") +
+  annotate("text", x = 14.8, y = Inf, vjust = 1.5, label = "Local Midnight\n(14:30 UT / 00:00 ACST)",
+           hjust = 0, size = 4.4, fontface = "bold", colour = "grey30") +
+  scale_x_continuous(breaks = seq(0, 24, by = 4), limits = c(0, 24)) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.18))) +
+  scale_colour_discrete(labels = parse_math_labels) +
+  scale_fill_discrete(guide = "none") +
   labs(
-    title = "Diurnal (UT Hour) Density of Detected Change Points",
-    subtitle = "Darwin, 2014",
-    x       = "Universal Time [Hours of Day]",
-    y       = "Density",
-    color   = "Series"
+    title    = "Diurnal (UT Hour) Density of Validated Disturbance-Onset Change Points",
+    subtitle = "Diurnal-Detrended Residuals and Continuously Monitored ap (Darwin and Kakadu, 2014)",
+    x        = "Universal Time [Hours of Day]",
+    y        = expression("Probability Density [h"^-1*"]"),
+    colour   = "Series"
+  ) +
+  bigger_theme
+
+diurnal_pdf <- file.path(exp_dir, "Diurnal_Distribution_ChangePoints_UT.pdf")
+ggsave(diurnal_pdf, plot = p_diurnal, width = 11.5, height = 7, device = cairo_pdf)
+ggsave(file.path(exp_dir, "Diurnal_Distribution_ChangePoints_UT.png"), plot = p_diurnal, width = 11.5, height = 7, dpi = 300)
+copy_to_definitions(diurnal_pdf)
+
+# Figure 7: Combined Violin + Boxplot + Mean Comparison of Response Delays
+p_violin <- ggplot(all_linked_pairs_df, aes(x = Cause_Component, y = delay_sec / 60, fill = Cause_Component)) +
+  geom_violin(alpha = 0.35, colour = "black", trim = FALSE) +
+  geom_boxplot(width = 0.22, outlier.shape = 16, outlier.size = 2, alpha = 0.85, colour = "black") +
+  stat_summary(fun = mean, geom = "point", shape = 19, size = 4, colour = "red") +
+  scale_x_discrete(labels = parse_math_labels) +
+  scale_y_continuous(limits = c(0, 260), breaks = seq(0, 240, by = 30), labels = label_comma()) +
+  labs(
+    title    = expression(bold("Distribution of GPS Positioning Error (" * tilde(italic(e))[italic(H)] * ") Onset Response Delays")),
+    subtitle = "Across Cause Components Including Continuously Monitored ap (Darwin and Kakadu, 2014)",
+    x        = "Cause Component (Validated Onset Source)",
+    y        = "Response Delay [minutes]"
+  ) +
+  bigger_theme +
+  theme(
+    legend.position = "none",
+    plot.title      = element_text(size = 16, face = "bold", hjust = 0.5),
+    plot.subtitle   = element_text(size = 14, hjust = 0.5, margin = margin(b = 15)),
+    plot.margin     = margin(t = 20, r = 20, b = 20, l = 20)
+  )
+
+violin_pdf <- file.path(exp_dir, "Combined_Delay_Violin_Boxplot_All_Components.pdf")
+ggsave(violin_pdf, plot = p_violin, width = 11, height = 7, device = cairo_pdf)
+ggsave(file.path(exp_dir, "Combined_Delay_Violin_Boxplot_All_Components.png"), plot = p_violin, width = 11, height = 7, dpi = 300)
+copy_to_definitions(violin_pdf)
+
+# Figure 8: Overlaid Experimental Probability Density Functions (PDFs)
+p_dens <- ggplot(all_linked_pairs_df, aes(x = delay_sec, colour = Cause_Component, fill = Cause_Component)) +
+  geom_density(alpha = 0.15, linewidth = 1.2, bounds = c(0, max_lag_default)) +
+  geom_hline(yintercept = 1 / max_lag_default, linetype = "dashed", colour = "black", linewidth = 0.9) +
+  scale_x_continuous(breaks = seq(0, 14400, by = 3600),
+                     labels = c("0 (0h)", "3,600 (1h)", "7,200 (2h)", "10,800 (3h)", "14,400 (4h)")) +
+  scale_colour_discrete(labels = parse_math_labels) +
+  scale_fill_discrete(guide = "none") +
+  labs(
+    title    = expression(bold("Experimental PDFs of GPS Positioning Error (" * tilde(italic(e))[italic(H)] * ") Onset Response Delays")),
+    subtitle = "vs. Uniform Reference Baseline (Dashed Line)",
+    x        = "Response Delay [seconds (hours)]",
+    y        = expression("Probability Density [s"^-1*"]"),
+    colour   = "Cause Component"
   ) +
   bigger_theme +
   theme(
     legend.position = "right",
-    plot.title = element_text(size = 16, face = "bold", hjust = 0.5),
-    plot.subtitle = element_text(size = 14, hjust = 0.5, margin = margin(b = 15)),
-    plot.margin = margin(t = 20, r = 20, b = 20, l = 20)
+    plot.title      = element_text(size = 16, face = "bold", hjust = 0.5),
+    plot.subtitle   = element_text(size = 14, hjust = 0.5, margin = margin(b = 15)),
+    plot.margin     = margin(t = 20, r = 20, b = 20, l = 20)
   )
 
-diurnal_pdf <- file.path(exp_dir, "Diurnal_Distribution_ChangePoints_UT.pdf")
-ggsave(diurnal_pdf, plot = p_diurnal, width = 11, height = 7, device = cairo_pdf)
-ggsave(file.path(exp_dir, "Diurnal_Distribution_ChangePoints_UT.png"),
-       plot = p_diurnal, width = 11, height = 7, dpi = 300)
-copy_to_definitions(diurnal_pdf)
+pdfs_pdf <- file.path(exp_dir, "Combined_Delay_PDFs_All_Components.pdf")
+ggsave(pdfs_pdf, plot = p_dens, width = 11.5, height = 7, device = cairo_pdf)
+ggsave(file.path(exp_dir, "Combined_Delay_PDFs_All_Components.png"), plot = p_dens, width = 11.5, height = 7, dpi = 300)
+copy_to_definitions(pdfs_pdf)
 
-cat("\nExpanded CPA analysis completed successfully. All tables and figures saved in:", exp_dir, "\n")
-sink()
+# Figure 9: Sensitivity Analysis Curves (Linking Rate & Mean Delay vs Max Lag x)
+p_sens1 <- ggplot(sensitivity_df, aes(x = Max_Lag_Hours, y = Match_Rate_Pct, colour = Cause_Component, group = Cause_Component)) +
+  geom_line(linewidth = 1.2) +
+  geom_point(size = 3.5) +
+  scale_x_continuous(breaks = c(1, 2, 3, 4, 6), labels = label_comma()) +
+  scale_y_continuous(labels = label_comma()) +
+  scale_colour_discrete(labels = parse_math_labels) +
+  labs(
+    title  = expression(bold("Sensitivity of CP Linking Rate to Max Allowed Lag (" * italic(x) * ")")),
+    x      = expression("Maximum Allowed Lag " * italic(x) * " [hours]"),
+    y      = "Linked Onset Pairs [% of Onset CPs]",
+    colour = "Cause"
+  ) +
+  bigger_theme
+
+p_sens2 <- ggplot(sensitivity_df, aes(x = Max_Lag_Hours, y = Mean_Delay_s / 60, colour = Cause_Component, group = Cause_Component)) +
+  geom_line(linewidth = 1.2) +
+  geom_point(size = 3.5) +
+  scale_x_continuous(breaks = c(1, 2, 3, 4, 6), labels = label_comma()) +
+  scale_y_continuous(labels = label_comma()) +
+  scale_colour_discrete(labels = parse_math_labels) +
+  labs(
+    title  = expression(bold("Sensitivity of Mean Response Delay to Max Allowed Lag (" * italic(x) * ")")),
+    x      = expression("Maximum Allowed Lag " * italic(x) * " [hours]"),
+    y      = "Arithmetic Mean Delay [minutes]",
+    colour = "Cause"
+  ) +
+  bigger_theme
+
+p_sens_combined <- arrangeGrob(p_sens1, p_sens2, ncol = 2)
+sens_pdf <- file.path(exp_dir, "Sensitivity_Analysis_Max_Lag_Plot.pdf")
+ggsave(sens_pdf, plot = p_sens_combined, width = 15.5, height = 6.2, device = cairo_pdf)
+ggsave(file.path(exp_dir, "Sensitivity_Analysis_Max_Lag_Plot.png"), plot = p_sens_combined, width = 15.5, height = 6.2, dpi = 300)
+copy_to_definitions(sens_pdf)
+
+# Figure 10: Stratified Boxplot by Geomagnetic Activity Regime (ap_max >= 27 nT vs ap_max < 27 nT)
+p_strat <- ggplot(stratified_pairs_df, aes(x = Cause_Component, y = delay_sec / 60, fill = Regime_Plot)) +
+  geom_boxplot(position = position_dodge(0.8), width = 0.65, alpha = 0.85, colour = "black") +
+  scale_x_discrete(labels = parse_math_labels) +
+  scale_y_continuous(labels = label_comma()) +
+  scale_fill_discrete(
+    labels = c(
+      "Active/Storm (ap >= 27 nT)" = expression("Active/Storm (" * italic(ap)[max] >= 27 * " nT)"),
+      "Quiet (ap < 27 nT)"         = expression("Quiet (" * italic(ap)[max] < 27 * " nT)")
+    )
+  ) +
+  labs(
+    title = expression(bold("GPS Positioning Error (" * tilde(italic(e))[italic(H)] * ") Response Delays by Planetary Activity Regime")),
+    x     = "Cause Component",
+    y     = "Response Delay [minutes]",
+    fill  = expression(bold("GFZ " * italic(ap) * " Regime"))
+  ) +
+  bigger_theme +
+  theme(legend.position = "top")
+
+strat_pdf <- file.path(exp_dir, "Stratified_Delay_ap_Regime_Boxplot.pdf")
+ggsave(strat_pdf, plot = p_strat, width = 11.5, height = 6.5, device = cairo_pdf)
+ggsave(file.path(exp_dir, "Stratified_Delay_ap_Regime_Boxplot.png"), plot = p_strat, width = 11.5, height = 6.5, dpi = 300)
+copy_to_definitions(strat_pdf)
+
+cat("\nComplete expanded CPA analysis (with continuously monitored ap) finished successfully. All 10 figures and LaTeX tables saved in:", exp_dir, "\n")
+while (sink.number() > 0) sink()

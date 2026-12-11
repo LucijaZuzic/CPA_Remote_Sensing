@@ -1,113 +1,114 @@
 
 ==============================================================================
-1. Expanded Descriptive Statistics & Correlation Matrix (GPS, Bx, By, Bz, TEC, Dst)
+0. Generating Figure 1: Regional Station Map (Darwin & Kakadu)
 ==============================================================================
-indexing kp_file.csv [==---------------------------------------------------------------------------------------------------] 2.15GB/s, eta:  0sindexing kp_file.csv [=====================================================================================================] 2.15GB/s, eta:  0s                                                                                                                                               # A tibble: 7 × 14
-  Variable              N          Min         Q1    Median      Mean        Q3       Max Variance     SD   IQR    MAD Skewness Kurtosis
-  <chr>             <int>        <dbl>      <dbl>     <dbl>     <dbl>     <dbl>     <dbl>    <dbl>  <dbl> <dbl>  <dbl>    <dbl>    <dbl>
-1 horizontal_error 519533      0.00193      1.29       2.25      3.19      4.36     20.4      7.04   2.65  3.06  1.79     1.50     2.19 
-2 Bx               519533  35268.       35400.     35410     35412.    35423.    35526.     459.    21.4  22.5  16.3     -0.130    2.70 
-3 By               519533   1900.        1988.      2001.     2001.     2015.     2092.     464.    21.5  27.1  20.2     -0.183    0.547
-4 Bz               519533 -29651.      -29623.    -29620    -29617.   -29613.   -29570.      99.3    9.96 10     6.38     1.17     1.57 
-5 TEC              519533      1            7.25      19.6      40.1      34.2    1288    13806.   117.   27.0  19.4      6.99    52.1  
-6 Dst              519533   -119          -20         -8       -10.9       0        46      248.    15.7  20    14.8     -0.993    2.34 
-7 Kp               519533      0            0.667      1.33      1.62      2.33      6.33     1.24   1.11  1.67  0.989    0.757    0.377
-wrote 2.15GB in  0s, 2.15GB/s                                                                                                                                             LaTeX table written to: CPD_Darwin_2014_Expanded_Analysis/Descriptive_Statistics_All_Variables.tex
 
---- Pearson Correlation Matrix (All Variables) ---
-                 horizontal_error      Bx      By      Bz     TEC     Dst      Kp
-horizontal_error           1.0000 -0.0401  0.3131  0.3726  0.1230 -0.0910 -0.0237
-Bx                        -0.0401  1.0000 -0.0335  0.4122  0.0467  0.5384 -0.2796
-By                         0.3131 -0.0335  1.0000  0.1116  0.1813  0.1846 -0.2157
-Bz                         0.3726  0.4122  0.1116  1.0000  0.0815  0.0523 -0.0202
-TEC                        0.1230  0.0467  0.1813  0.0815  1.0000 -0.0683  0.0154
-Dst                       -0.0910  0.5384  0.1846  0.0523 -0.0683  1.0000 -0.5260
-Kp                        -0.0237 -0.2796 -0.2157 -0.0202  0.0154 -0.5260  1.0000
+==============================================================================
+1. Descriptive Statistics & Correlation Matrices (e_H, Bx, By, Bz, VTEC, ap, Kp)
+==============================================================================
+indexing kp_file.csv [=----------------------------------------------------------------------------------------------------] 2.15GB/s, eta:  0sindexing kp_file.csv [=====================================================================================================] 1.45GB/s, eta:  0s                                                                                                                                               indexing Darwin_2014_Binned_Detrended_300.csv [===========================================================================-] 2.15GB/s, eta:  0sindexing Darwin_2014_Binned_Detrended_300.csv [============================================================================] 2.15GB/s, eta:  0s                                                                                                                                               # A tibble: 7 × 14
+  Variable              N          Min         Q1    Median      Mean        Q3       Max Variance    SD   IQR    MAD Skewness Kurtosis
+  <chr>             <int>        <dbl>      <dbl>     <dbl>     <dbl>     <dbl>     <dbl>    <dbl> <dbl> <dbl>  <dbl>    <dbl>    <dbl>
+1 horizontal_error 519533      0.00193      1.29       2.25      3.19      4.36     20.4      7.04  2.65  3.06  1.79     1.50     2.19 
+2 Bx               519533  35268.       35400.     35410     35412.    35423.    35526.     459.   21.4  22.5  16.3     -0.130    2.70 
+3 By               519533   1900.        1988.      2001.     2001.     2015.     2092.     464.   21.5  27.1  20.2     -0.183    0.547
+4 Bz               519533 -29651.      -29623.    -29620    -29617.   -29613.   -29570.      99.3   9.96 10     6.38     1.17     1.57 
+5 VTEC             501256      1.74         6.90      18.8      21.9      32.0     179      286.   16.9  25.1  18.3      0.967    0.903
+6 ap               519533      0            3.29       5.48      7.70      9        94       59.7   7.73  5.71  3.67     3.67    22.9  
+7 Kp               519533      0            0.667      1.33      1.62      2.33      6.33     1.24  1.11  1.67  0.989    0.757    0.377
+wrote 2.15GB in  0s, 2.15GB/s                                                                                                                                             
+--- Pearson Correlation Matrix ---
+                 horizontal_error      Bx      By      Bz   VTEC      ap      Kp
+horizontal_error           1.0000 -0.0401  0.3131  0.3726 0.5422 -0.0173 -0.0237
+Bx                        -0.0401  1.0000 -0.0335  0.4122 0.3451 -0.2801 -0.2796
+By                         0.3131 -0.0335  1.0000  0.1116 0.2454 -0.1479 -0.2157
+Bz                         0.3726  0.4122  0.1116  1.0000 0.5917 -0.0140 -0.0202
+VTEC                       0.5422  0.3451  0.2454  0.5917 1.0000  0.0519  0.0427
+ap                        -0.0173 -0.2801 -0.1479 -0.0140 0.0519  1.0000  0.8773
+Kp                        -0.0237 -0.2796 -0.2157 -0.0202 0.0427  0.8773  1.0000
 
---- Spearman Rank Correlation Matrix (All Variables) ---
-                 horizontal_error      Bx      By      Bz     TEC     Dst      Kp
-horizontal_error           1.0000 -0.0033  0.3085  0.4491  0.5719 -0.0973 -0.0225
-Bx                        -0.0033  1.0000 -0.0372  0.3749  0.2973  0.5040 -0.2590
-By                         0.3085 -0.0372  1.0000  0.0521  0.1974  0.2209 -0.2371
-Bz                         0.4491  0.3749  0.0521  1.0000  0.5004  0.0986 -0.0496
-TEC                        0.5719  0.2973  0.1974  0.5004  1.0000 -0.1767  0.0373
-Dst                       -0.0973  0.5040  0.2209  0.0986 -0.1767  1.0000 -0.4990
-Kp                        -0.0225 -0.2590 -0.2371 -0.0496  0.0373 -0.4990  1.0000
+--- Spearman Rank Correlation Matrix ---
+                 horizontal_error      Bx      By      Bz   VTEC      ap      Kp
+horizontal_error           1.0000 -0.0033  0.3085  0.4491 0.5992 -0.0265 -0.0225
+Bx                        -0.0033  1.0000 -0.0372  0.3749 0.3227 -0.2682 -0.2590
+By                         0.3085 -0.0372  1.0000  0.0521 0.1611 -0.2482 -0.2371
+Bz                         0.4491  0.3749  0.0521  1.0000 0.5516 -0.0528 -0.0496
+VTEC                       0.5992  0.3227  0.1611  0.5516 1.0000  0.0436  0.0423
+ap                        -0.0265 -0.2682 -0.2482 -0.0528 0.0436  1.0000  0.9697
+Kp                        -0.0225 -0.2590 -0.2371 -0.0496 0.0423  0.9697  1.0000
 wrote 2.15GB in  0s, 2.15GB/s                                                                                                                                             wrote 2.15GB in  0s, 2.15GB/s                                                                                                                                             
 ==============================================================================
-1B. Regenerating Figures 1-3 (Unfiltered Time Series, Density, Boxplots)
+1B. Regenerating Figures 2, 3, and 4 (Time Series, Density Plots, Boxplots)
 ==============================================================================
 
 ==============================================================================
-2. Loading Detected Change Points & Regenerating Component Figures 5-9
+2. Loading Canonical Onset CPs & Building Consolidated 5x2 Multi-Panel Figure 6
 ==============================================================================
-indexing ChangePoints_GPS_Horizontal_Error_300.csv [=======================================================================] 2.15GB/s, eta:  0s                                                                                                                                               indexing ChangePoints_Geomagnetic_Bx_300.csv [=============================================================================] 2.15GB/s, eta:  0s                                                                                                                                               indexing Linked_CP_Pairs_Bx_to_GPS_300.csv [===============================================================================] 2.05GB/s, eta:  0s                                                                                                                                               indexing ChangePoints_Geomagnetic_By_300.csv [=============================================================================] 2.15GB/s, eta:  0s                                                                                                                                               indexing Linked_CP_Pairs_By_to_GPS_300.csv [===============================================================================] 2.15GB/s, eta:  0s                                                                                                                                               indexing ChangePoints_Geomagnetic_Bz_300.csv [=============================================================================] 2.15GB/s, eta:  0s                                                                                                                                               indexing Linked_CP_Pairs_Bz_to_GPS_300.csv [===============================================================================] 2.15GB/s, eta:  0s                                                                                                                                               indexing ChangePoints_Geomagnetic_TEC_300.csv [============================================================================] 2.15GB/s, eta:  0s                                                                                                                                               indexing Linked_CP_Pairs_TEC_to_GPS_300.csv [==============================================================================] 1.85GB/s, eta:  0s                                                                                                                                               indexing ChangePoints_Geomagnetic_Dst_300.csv [============================================================================] 2.15GB/s, eta:  0s                                                                                                                                               indexing Linked_CP_Pairs_Dst_to_GPS_300.csv [==============================================================================] 2.15GB/s, eta:  0s                                                                                                                                               
-==============================================================================
-3. Hypothesis Testing & Monte Carlo Permutation Test for Cause-Effect CP Linking
-==============================================================================
-Kruskal-Wallis test across 5 components: chi-squared = 15.2740, df = 4, p-value = 0.004165
-                  Df    Sum Sq  Mean Sq F value  Pr(>F)   
-Cause_Component    4 2.913e+08 72823351   3.977 0.00327 **
-Residuals       1233 2.258e+10 18309497                   
+indexing ChangePoints_GPS_Horizontal_Error_300.csv [=======================================================================] 2.15GB/s, eta:  0s                                                                                                                                               Validated GPS e_H Onset CPs: M_E = 181, Median 95% CI Width = 11993.14 s (199.89 min)
+indexing ChangePoints_Geomagnetic_Bx_300.csv [=============================================================================] 2.15GB/s, eta:  0s                                                                                                                                               indexing ChangePoints_Geomagnetic_By_300.csv [=============================================================================] 2.15GB/s, eta:  0s                                                                                                                                               indexing ChangePoints_Geomagnetic_Bz_300.csv [=============================================================================] 2.15GB/s, eta:  0s                                                                                                                                               indexing ChangePoints_Geomagnetic_VTEC_300.csv [===========================================================================] 2.15GB/s, eta:  0s                                                                                                                                               indexing ChangePoints_Geomagnetic_ap_300.csv [=============================================================================] 2.15GB/s, eta:  0s                                                                                                                                               Kruskal-Wallis test across 5 components: chi-squared = 9.7143, df = 4, p-value = 0.04553
+                 Df    Sum Sq  Mean Sq F value Pr(>F)  
+Cause_Component   4 1.592e+08 39805301   2.556 0.0399 *
+Residuals       208 3.239e+09 15572241                 
 ---
 Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
-Monte Carlo Null Model (500 runs): Expected N_pairs = 219.54 +/- 10.96, Expected Mean Delay = 6908.47 +/- 272.31 s
-<simpleError in optim(par = vstart, fn = fnobj, fix.arg = fix.arg, obs = data,     gr = gradient, ddistnam = ddistname, hessian = TRUE, method = meth,     lower = lower, upper = upper, ...): non-finite finite-difference value [2]>
-<simpleError in optim(par = vstart, fn = fnobj, fix.arg = fix.arg, obs = data,     gr = gradient, ddistnam = ddistname, hessian = TRUE, method = meth,     lower = lower, upper = upper, ...): non-finite finite-difference value [2]>
-<simpleError in optim(par = vstart, fn = fnobj, fix.arg = fix.arg, obs = data,     gr = gradient, ddistnam = ddistname, hessian = TRUE, method = meth,     lower = lower, upper = upper, ...): non-finite finite-difference value [2]>
-<simpleError in optim(par = vstart, fn = fnobj, fix.arg = fix.arg, obs = data,     gr = gradient, ddistnam = ddistname, hessian = TRUE, method = meth,     lower = lower, upper = upper, ...): non-finite finite-difference value [2]>
-<simpleError in optim(par = vstart, fn = fnobj, fix.arg = fix.arg, obs = data,     gr = gradient, ddistnam = ddistname, hessian = TRUE, method = meth,     lower = lower, upper = upper, ...): non-finite finite-difference value [2]>
-# A tibble: 5 × 11
-  Cause_Component Total_CPs Linked_Pairs Match_Rate_Pct MC_Null_Pairs Z_Score_Pairs p_val_MC_Pairs KS_Stat_Unif KS_p_val Wilcox_p_val
-  <chr>               <int>        <int>          <dbl>         <dbl>         <dbl>          <dbl>        <dbl>    <dbl>        <dbl>
-1 Bx                    728          245           33.7          220.          2.32        0.0140        0.0517 0.530         0.421  
-2 By                    728          259           35.6          220.          3.60        0.00200       0.125  0.000580      0.00153
-3 Bz                    728          281           38.6          220.          5.61        0.00200       0.0680 0.149         0.475  
-4 TEC                   726          204           28.1          220.         -1.42        0.920         0.0555 0.557         0.366  
-5 Dst                   728          249           34.2          220.          2.69        0.00200       0.0851 0.0545        0.0318 
-# ℹ 1 more variable: Best_Fit_Dist <chr>
-wrote 2.15GB in  0s, 2.15GB/s                                                                                                                                             LaTeX table written to: CPD_Darwin_2014_Expanded_Analysis/Hypothesis_Testing_and_MC_Null_Summary.tex
 
 ==============================================================================
-4. Sensitivity Analysis Across Maximum Allowed Lag Thresholds x
+3. 1,000-Run Intraday-Preserving Day-Shuffle Surrogate Null Model
+==============================================================================
+# A tibble: 5 × 11
+  Cause_Component Onset_CPs Linked_Pairs Match_Rate_Pct Surr_Null_Pairs Z_surr p_surr KS_Stat_Unif KS_p_val Wilcox_p_val Best_Fit_Dist
+  <chr>               <int>        <int>          <dbl>           <dbl>  <dbl>  <dbl>        <dbl>    <dbl>        <dbl> <chr>        
+1 Bx                    175           18           10.3            32.8 -3.13   1           0.265    0.133       0.325   Weibull      
+2 By                    352           61           17.3            56.7  0.762  0.263       0.121    0.307       0.397   Normal       
+3 Bz                    344           62           18.0            56.7  0.925  0.215       0.191    0.0191      0.00612 Weibull      
+4 VTEC                  189           43           22.8            36.6  1.30   0.113       0.0774   0.941       0.900   Weibull      
+5 ap                    187           29           15.5            33.7 -0.940  0.852       0.197    0.183       0.369   Normal       
+wrote 2.15GB in  0s, 2.15GB/s                                                                                                                                             
+==============================================================================
+4. Sensitivity Analysis & GFZ ap / Kp Activity Regime Stratification
 ==============================================================================
 # A tibble: 25 × 9
    Cause_Component Max_Lag_Hours Max_Lag_s N_Pairs Match_Rate_Pct Mean_Delay_s SD_Delay_s Median_Delay_s IQR_Delay_s
    <fct>                   <dbl>     <dbl>   <int>          <dbl>        <dbl>      <dbl>          <dbl>       <dbl>
- 1 Bx                          1      3600      57           7.83        1705.      1081.          1786.       2202.
- 2 Bx                          2      7200     118          16.2         3660.      2198.          3759.       3711.
- 3 Bx                          3     10800     177          24.3         5492.      3208.          5547.       5586.
- 4 Bx                          4     14400     245          33.7         7420.      4181.          7509.       7251.
- 5 Bx                          6     21600     351          48.2        10558.      6015.         10676.      10053.
- 6 By                          1      3600      51           7.01        1837.       984.          1712.       1494.
- 7 By                          2      7200     108          14.8         3705.      2031.          3845.       3494.
- 8 By                          3     10800     175          24.0         5855.      3233.          5668.       5706.
- 9 By                          4     14400     259          35.6         8029.      4157.          8779.       6968.
-10 By                          6     21600     361          49.6        10751.      5689.         10935.       9253.
+ 1 Bx                          1      3600       5           2.86        1442.       922.          1041.       1002.
+ 2 Bx                          2      7200       8           4.57        2897.      2267.          2370.       3177.
+ 3 Bx                          3     10800      11           6.29        4827.      3812.          3700.       6691.
+ 4 Bx                          4     14400      18          10.3         8280.      5342.          9913.      10579.
+ 5 Bx                          6     21600      32          18.3        12770.      6611.         14168.       8716.
+ 6 By                          1      3600      12           3.41        1844.      1157.          1989.       1844.
+ 7 By                          2      7200      28           7.95        3857.      2125.          3794.       3534.
+ 8 By                          3     10800      42          11.9         5673.      3141.          6024.       5423.
+ 9 By                          4     14400      61          17.3         7576.      3879.          8700.       7024.
+10 By                          6     21600      80          22.7        10073.      5720.         10187.       7083.
 # ℹ 15 more rows
 # ℹ Use `print(n = ...)` to see more rows
-wrote 2.55kB in  0s, 181.42MB/s                                                                                                                                             wrote 2.15GB in  0s, 2.15GB/s                                                                                                                                             LaTeX table written to: CPD_Darwin_2014_Expanded_Analysis/Sensitivity_Analysis_Max_Lag.tex
+wrote 2.53kB in  0s, 155.74MB/s                                                                                                                                             wrote 2.15GB in  0s, 2.15GB/s                                                                                                                                             # A tibble: 10 × 7
+   Cause_Component Regime                                   N_Pairs Mean_Delay_s SD_Delay_s Median_Delay_s IQR_Delay_s
+   <fct>           <chr>                                      <int>        <dbl>      <dbl>          <dbl>       <dbl>
+ 1 Bx              "Active/Storm ($ap_{\\max} \\ge 27$~nT)"       3       10037.      5520.         12614.       5048.
+ 2 Bx              "Quiet ($ap_{\\max} < 27$~nT)"                15        7929.      5431.          9803.      11039.
+ 3 By              "Active/Storm ($ap_{\\max} \\ge 27$~nT)"      10        7477.      4358.          9484.       6852.
+ 4 By              "Quiet ($ap_{\\max} < 27$~nT)"                51        7595.      3826.          8569.       7162.
+ 5 Bz              "Active/Storm ($ap_{\\max} \\ge 27$~nT)"       9        7142.      4019.          5542.       5926.
+ 6 Bz              "Quiet ($ap_{\\max} < 27$~nT)"                53        5665.      3465.          5985.       5989.
+ 7 VTEC            "Active/Storm ($ap_{\\max} \\ge 27$~nT)"       5        3735.      1394.          3820.       1039.
+ 8 VTEC            "Quiet ($ap_{\\max} < 27$~nT)"                38        7708.      3884.          7893.       6192.
+ 9 ap              "Active/Storm ($ap_{\\max} \\ge 27$~nT)"       5        6881.      5567.          8661.      10036.
+10 ap              "Quiet ($ap_{\\max} < 27$~nT)"                24        8321.      3685.          8809.       6818.
+wrote 2.15GB in  0s, 2.15GB/s                                                                                                                                             LaTeX table written to: CPD_Darwin_2014_Expanded_Analysis/Stratified_Delay_By_ap_Regime.tex
 
 ==============================================================================
-5. Stratification by GFZ Kp Geomagnetic Regime (Active Kp_max >= 4 vs Quiet Kp_max < 4)
+5. Causal Sequential Bayesian Online CPD (BOCPD) Benchmark for e_H > 10 m
 ==============================================================================
-# A tibble: 10 × 7
-   Cause_Component Regime                 N_Pairs Mean_Delay_s SD_Delay_s Median_Delay_s IQR_Delay_s
-   <fct>           <chr>                    <int>        <dbl>      <dbl>          <dbl>       <dbl>
- 1 Bx              Active/Storm (Kp >= 4)      33        7410.      3837.          7650.       5894.
- 2 Bx              Quiet (Kp < 4)             212        7422.      4241.          7444.       7249.
- 3 By              Active/Storm (Kp >= 4)      45        7990.      3959.          8491.       6207.
- 4 By              Quiet (Kp < 4)             214        8037.      4207.          8821.       7055.
- 5 Bz              Active/Storm (Kp >= 4)      41        7269.      3990.          7761.       7386.
- 6 Bz              Quiet (Kp < 4)             240        6984.      4523.          7106.       8721.
- 7 TEC             Active/Storm (Kp >= 4)      31        7489.      3476.          7248.       3907.
- 8 TEC             Quiet (Kp < 4)             173        7450.      4391.          7401.       8059.
- 9 Dst             Active/Storm (Kp >= 4)      39        5896.      4154.          5118.       5866.
-10 Dst             Quiet (Kp < 4)             210        6724.      4355.          6516.       7145.
-wrote 2.15GB in  0s, 2.15GB/s                                                                                                                                             LaTeX table written to: CPD_Darwin_2014_Expanded_Analysis/Stratified_Delay_By_Kp_Regime.tex
-
+# A tibble: 3 × 9
+  Configuration                     Severe_Events True_Positives False_Alarms Recall_Pct Precision_Pct FAR_per_Day Median_Lead_min IQR_Lead_min
+  <chr>                                     <int>          <dbl>        <int>      <dbl>         <dbl>       <dbl>           <dbl>        <dbl>
+1 Single-Channel BOCPD (|Bz| only)            143              2           81       1.40          2.41     0.223              238.          2.5
+2 Single-Channel BOCPD (ap)                   143              0            1       0             0        0.00275             NA          NA  
+3 Coincidence BOCPD (>= 2 of -Bx, …           143              0           13       0             0        0.0357              NA          NA  
+wrote 2.15GB in  0s, 2.15GB/s                                                                                                                                             
 ==============================================================================
-6. Generating Publication-Ready Multi-Component Figures
+6. Generating Comparative Publication Figures 5, 7, 8, 9, and 10
 ==============================================================================
 
-Expanded CPA analysis completed successfully. All tables and figures saved in: CPD_Darwin_2014_Expanded_Analysis 
+Complete expanded CPA analysis (with continuously monitored ap) finished successfully. All 10 figures and LaTeX tables saved in: CPD_Darwin_2014_Expanded_Analysis 
