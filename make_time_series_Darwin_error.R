@@ -1,13 +1,14 @@
+# Clear environment
 rm(list = ls())
 
-## Revised GPS Horizontal Positioning Error Time-Series Builder for Žužić et al. manuscript
-## Parses daily 30-s RTKLIB (RTKPOST / rnx2rtkp v2.4.3) Static-mode single-frequency L1 .pos files
+## Revised GPS Horizontal Positioning Error Time-Series Builder for Metrologia submission
+## Parses daily 30 s RTKLIB (RTKPOST / rnx2rtkp v2.4.3 b34) Single-mode single-frequency L1 .pos files
 ## for the stationary Darwin IGS reference monument (darw):
-##  - Positioning Mode: Static (stationary reference station, avoiding kinematic filter smoothing)
+##  - Positioning Mode: Single (stationary reference station, avoiding kinematic filter smoothing)
 ##  - Frequencies: GPS L1 C/A code (1575.42 MHz), unsmoothed pseudoranges
 ##  - Satellite Ephemeris/Clock: Broadcast; Ionosphere Correction: OFF; Troposphere: Saastamoinen
 ##  - Elevation Mask: 15 deg; Measurement weighting: R = diag(a^2 + b^2 / sin^2(El)), a = b = 0.3 m
-##  - Computes geodesic horizontal error e_H [m] via Vincenty inverse formula (distGeo) on WGS84.
+##  - Computes geodesic horizontal positioning error e_H/m via Vincenty inverse formula (distGeo) on WGS84.
 
 library(tidyverse)
 library(lubridate)
@@ -42,16 +43,16 @@ ref_heights <- c(125.1)
 
 bigger_theme <- theme_classic(base_size = 20, base_family = "DejaVu Sans") +
   theme(
-    plot.title   = element_text(hjust = 0.5, size = 20, color = "black"),
-    axis.title   = element_text(size = 20, color = "black"),
-    axis.text    = element_text(size = 20, color = "black"),
-    axis.ticks   = element_line(color = "black", linewidth = 1),
-    axis.line    = element_line(color = "black", linewidth = 1),
-    legend.text  = element_text(size = 20, color = "black"),
+    plot.title   = element_text(hjust = 0.5, size = 20, colour = "black"),
+    axis.title   = element_text(size = 20, colour = "black"),
+    axis.text    = element_text(size = 20, colour = "black"),
+    axis.ticks   = element_line(colour = "black", linewidth = 1),
+    axis.line    = element_line(colour = "black", linewidth = 1),
+    legend.text  = element_text(size = 20, colour = "black"),
     panel.border = element_rect(colour = "black", fill = NA, linewidth = 1)
   )
 
-# 2. Vectorised Static-mode POS file parsing and WGS84 geodesic horizontal error e_H computation
+# 2. Vectorised Single-mode POS file parsing and WGS84 geodesic horizontal error e_H/m computation
 num_days        <- 365
 stormnum        <- 1
 station_names   <- c("Darwin")
@@ -127,16 +128,19 @@ for (numloc in seq_along(station_names)) {
     secticks_full <- c(0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334) * 86400
     seclabs_full  <- c("1", "32", "60", "91", "121", "152", "182", "213", "244", "274", "305", "335")
     
-    plot_title <- paste0("Time series of horizontal positioning errors e_H [m]\nfor ", station_long, " (2014)")
     p <- ggplot(full_df, aes(x = `total seconds`, y = `horizontal(deg)`)) +
-      geom_line(color = "blue", linewidth = 0.8) +
+      geom_line(colour = "blue", linewidth = 0.8) +
       scale_x_continuous(
         breaks = secticks_full,
         labels = seclabs_full,
         limits = c(0, (num_days + 1) * 86400),
         expand = c(0, 0)
       ) +
-      labs(title = plot_title, x = "DOY", y = "Horizontal\npositioning\nerrors [m]") +
+      labs(
+        title = bquote("Time series of horizontal positioning error " * italic(e)[italic(H)] * "/m for " * .(station_long) * " (2014)"),
+        x     = "Day of year",
+        y     = expression("Horizontal positioning error " * italic(e)[italic(H)] * "/m")
+      ) +
       bigger_theme
     
     ggsave(paste0("afullframe_time_", station_name, "_new_", num_days, "_R.pdf"),
