@@ -1,12 +1,12 @@
 # Clear environment
 rm(list = ls())
 
-## Revised Bayesian CPD and Directional Onset-Linking Script for Metrologia submission
+## Revised Bayesian CPD and Directional Onset-Linking Script
 ## Implements:
 ##  1. Quality screening of VTEC cycle-slip/loss-of-lock outliers (0 TECU < VTEC <= 180 TECU, |dVTEC/dt| <= 0.5 TECU min^-1)
 ##  2. Continuously monitored 3 h planetary ap index (replacing delayed retrospective Dst),
 ##     linearly interpolated from 3 h UT block centres onto 5 min (300 s) bins for smooth onset CPD
-##  3. 27 d rolling quiet-day (Kp_max < 4 / ap_max/(2 nT) < 27) diurnal median baseline subtraction (Sq and EIA removal)
+##  3. 27 d rolling quiet-day (Kp_max < 4 / ap_max (2 nT) < 27) diurnal median baseline subtraction (Sq and EIA removal)
 ##  4. Darwin local-midnight daily windows (00:00-24:00 ACST = 14:30 UT to 14:30 UT)
 ##  5. PSIS-LOO model selection against a 0-CP no-event null model (M_0CP)
 ##  6. Directional onset-only (cp_1 -> cp_1) matching with 95% posterior credible interval widths

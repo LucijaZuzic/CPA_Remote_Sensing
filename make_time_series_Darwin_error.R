@@ -1,14 +1,14 @@
 # Clear environment
 rm(list = ls())
 
-## Revised GPS Horizontal Positioning Error Time-Series Builder for Metrologia submission
+## Revised GPS Horizontal Positioning Error Time-Series Builder
 ## Parses daily 30 s RTKLIB (RTKPOST / rnx2rtkp v2.4.3 b34) Single-mode single-frequency L1 .pos files
 ## for the stationary Darwin IGS reference monument (darw):
 ##  - Positioning Mode: Single (stationary reference station, avoiding kinematic filter smoothing)
 ##  - Frequencies: GPS L1 C/A code (1575.42 MHz), unsmoothed pseudoranges
 ##  - Satellite Ephemeris/Clock: Broadcast; Ionosphere Correction: OFF; Troposphere: Saastamoinen
 ##  - Elevation Mask: 15 deg; Measurement weighting: R = diag(a^2 + b^2 / sin^2(El)), a = b = 0.3 m
-##  - Computes geodesic horizontal positioning error e_H/m via Vincenty inverse formula (distGeo) on WGS84.
+##  - Computes geodesic horizontal positioning error e_H (m) via Vincenty inverse formula (distGeo) on WGS84.
 
 library(tidyverse)
 library(lubridate)
@@ -52,7 +52,7 @@ bigger_theme <- theme_classic(base_size = 20, base_family = "DejaVu Sans") +
     panel.border = element_rect(colour = "black", fill = NA, linewidth = 1)
   )
 
-# 2. Vectorised Single-mode POS file parsing and WGS84 geodesic horizontal error e_H/m computation
+# 2. Vectorised Single-mode POS file parsing and WGS84 geodesic horizontal error e_H (m) computation
 num_days        <- 365
 stormnum        <- 1
 station_names   <- c("Darwin")
@@ -137,9 +137,9 @@ for (numloc in seq_along(station_names)) {
         expand = c(0, 0)
       ) +
       labs(
-        title = bquote("Time series of horizontal positioning error " * italic(e)[italic(H)] * "/m for " * .(station_long) * " (2014)"),
+        title = bquote("Time series of horizontal positioning error " * italic(e)[italic(H)] * " (m) for " * .(station_long) * " (2014)"),
         x     = "Day of year",
-        y     = expression("Horizontal positioning error " * italic(e)[italic(H)] * "/m")
+        y     = expression("Horizontal positioning error " * italic(e)[italic(H)] * " (m)")
       ) +
       bigger_theme
     

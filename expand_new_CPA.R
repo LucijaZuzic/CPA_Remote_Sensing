@@ -75,8 +75,8 @@ math_label_vec <- c(
   "Bx"               = "tilde(italic(B))[italic(x)]",
   "By"               = "tilde(italic(B))[italic(y)]",
   "Bz"               = "tilde(italic(B))[italic(z)]",
-  "VTEC"             = "widetilde(italic(VTEC))",
-  "TEC"              = "widetilde(italic(VTEC))",
+  "VTEC"             = "widetilde(VTEC)",
+  "TEC"              = "widetilde(VTEC)",
   "ap"               = "italic(ap)",
   "Kp"               = "italic(Kp)"
 )
@@ -104,11 +104,11 @@ format_latex_var <- function(val, tilde_resid = FALSE) {
   } else {
     dplyr::case_when(
       val_chr %in% c("horizontal_error", "horizontal error") ~ "$e_H/\\text{m}$",
-      val_chr == "Bx"   ~ "$B_x/\\text{nT}$",
-      val_chr == "By"   ~ "$B_y/\\text{nT}$",
-      val_chr == "Bz"   ~ "$B_z/\\text{nT}$",
-      val_chr == "VTEC" ~ "$VTEC/\\text{TECU}$",
-      val_chr == "ap"   ~ "$ap/(2\\text{ nT})$",
+      val_chr == "Bx"   ~ "$B_x (\\text{nT})$",
+      val_chr == "By"   ~ "$B_y (\\text{nT})$",
+      val_chr == "Bz"   ~ "$B_z (\\text{nT})$",
+      val_chr == "VTEC" ~ "$VTEC (\\text{TECU})$",
+      val_chr == "ap"   ~ "$ap (2\\text{ nT})$",
       val_chr == "Kp"   ~ "$Kp$",
       TRUE              ~ str_replace_all(val_chr, "_", " ")
     )
@@ -278,8 +278,8 @@ p_map <- ggplot() +
   labs(
     title    = "Study Region: Top End of Northern Territory, Australia",
     subtitle = "Sub-Equatorial Region (Magnetic Dip Latitude ~ -22°)",
-    x        = "Geographic longitude/°E",
-    y        = "Geographic latitude/°S"
+    x        = "Geographic longitude (°E)",
+    y        = "Geographic latitude (°S)"
   ) +
   bigger_theme
 
@@ -361,23 +361,23 @@ cairo_pdf(file = ts_pdf_path, width = 12, height = 8)
 par(mfrow = c(2, 2), mar = c(4.5, 5, 3.5, 1.5) + 0.1)
 
 plot(full_merged_df$time, full_merged_df$horizontal_error, type = "l", col = "blue", axes = FALSE,
-     main = expression(bold("GPS Horizontal Error " * italic(e)[italic(H)] * "/m in 2014 (Unfiltered)")),
-     xlab = "Time in 2014/d", ylab = expression("Horizontal error " * italic(e)[italic(H)] * "/m"))
+     main = expression(bold("GPS Horizontal Error " * italic(e)[italic(H)] * " (m) in 2014 (Unfiltered)")),
+     xlab = "Time in 2014 (d)", ylab = expression("Horizontal error " * italic(e)[italic(H)] * " (m)"))
 draw_comma_axes(c(1, 2)); box()
 
 plot(full_merged_df$time, full_merged_df$Bx, type = "l", col = "red", axes = FALSE,
-     main = expression(bold(italic(B)[italic(x)] * "/nT in 2014")),
-     xlab = "Time in 2014/d", ylab = expression(italic(B)[italic(x)] * "/nT"))
+     main = expression(bold(italic(B)[italic(x)] * " (nT) in 2014")),
+     xlab = "Time in 2014 (d)", ylab = expression(italic(B)[italic(x)] * " (nT)"))
 draw_comma_axes(c(1, 2)); box()
 
 plot(full_merged_df$time, full_merged_df$By, type = "l", col = "darkgreen", axes = FALSE,
-     main = expression(bold(italic(B)[italic(y)] * "/nT in 2014")),
-     xlab = "Time in 2014/d", ylab = expression(italic(B)[italic(y)] * "/nT"))
+     main = expression(bold(italic(B)[italic(y)] * " (nT) in 2014")),
+     xlab = "Time in 2014 (d)", ylab = expression(italic(B)[italic(y)] * " (nT)"))
 draw_comma_axes(c(1, 2)); box()
 
 plot(full_merged_df$time, full_merged_df$Bz, type = "l", col = "purple", axes = FALSE,
-     main = expression(bold(italic(B)[italic(z)] * "/nT in 2014")),
-     xlab = "Time in 2014/d", ylab = expression(italic(B)[italic(z)] * "/nT"))
+     main = expression(bold(italic(B)[italic(z)] * " (nT) in 2014")),
+     xlab = "Time in 2014 (d)", ylab = expression(italic(B)[italic(z)] * " (nT)"))
 draw_comma_axes(c(1, 2)); box()
 
 par(mfrow = c(1, 1))
@@ -390,27 +390,27 @@ cairo_pdf(file = dens_pdf_path, width = 10, height = 8)
 par(mfrow = c(2, 2), mar = c(4.5, 5, 3.5, 1.5) + 0.1)
 
 plot(density(na.omit(full_merged_df$horizontal_error)), axes = FALSE,
-     main = expression(bold("Probability density: Horizontal Error " * italic(e)[italic(H)] * "/m")),
-     xlab = expression("Horizontal error " * italic(e)[italic(H)] * "/m"),
-     ylab = expression("Probability density/m"^-1))
+     main = expression(bold("Probability density: Horizontal Error " * italic(e)[italic(H)] * " (m)")),
+     xlab = expression("Horizontal error " * italic(e)[italic(H)] * " (m)"),
+     ylab = expression("Probability density (m"^-1 * ")"))
 draw_comma_axes(c(1, 2)); box()
 
 plot(density(na.omit(full_merged_df$Bx)), axes = FALSE,
-     main = expression(bold("Probability density: " * italic(B)[italic(x)] * "/nT")),
-     xlab = expression(italic(B)[italic(x)] * "/nT"),
-     ylab = expression("Probability density/nT"^-1))
+     main = expression(bold("Probability density: " * italic(B)[italic(x)] * " (nT)")),
+     xlab = expression(italic(B)[italic(x)] * " (nT)"),
+     ylab = expression("Probability density (nT"^-1 * ")"))
 draw_comma_axes(c(1, 2)); box()
 
 plot(density(na.omit(full_merged_df$By)), axes = FALSE,
-     main = expression(bold("Probability density: " * italic(B)[italic(y)] * "/nT")),
-     xlab = expression(italic(B)[italic(y)] * "/nT"),
-     ylab = expression("Probability density/nT"^-1))
+     main = expression(bold("Probability density: " * italic(B)[italic(y)] * " (nT)")),
+     xlab = expression(italic(B)[italic(y)] * " (nT)"),
+     ylab = expression("Probability density (nT"^-1 * ")"))
 draw_comma_axes(c(1, 2)); box()
 
 plot(density(na.omit(full_merged_df$Bz)), axes = FALSE,
-     main = expression(bold("Probability density: " * italic(B)[italic(z)] * "/nT")),
-     xlab = expression(italic(B)[italic(z)] * "/nT"),
-     ylab = expression("Probability density/nT"^-1))
+     main = expression(bold("Probability density: " * italic(B)[italic(z)] * " (nT)")),
+     xlab = expression(italic(B)[italic(z)] * " (nT)"),
+     ylab = expression("Probability density (nT"^-1 * ")"))
 draw_comma_axes(c(1, 2)); box()
 
 par(mfrow = c(1, 1))
@@ -423,23 +423,23 @@ cairo_pdf(file = box_pdf_path, width = 10, height = 8)
 par(mfrow = c(2, 2), mar = c(4.5, 5, 3.5, 1.5) + 0.1)
 
 boxplot(full_merged_df$horizontal_error, axes = FALSE,
-        main = expression(bold("Boxplot: Horizontal Error " * italic(e)[italic(H)] * "/m")),
-        ylab = expression("Horizontal error " * italic(e)[italic(H)] * "/m"))
+        main = expression(bold("Boxplot: Horizontal Error " * italic(e)[italic(H)] * " (m)")),
+        ylab = expression("Horizontal error " * italic(e)[italic(H)] * " (m)"))
 draw_comma_axes(2); box()
 
 boxplot(full_merged_df$Bx, axes = FALSE,
-        main = expression(bold("Boxplot: " * italic(B)[italic(x)] * "/nT")),
-        ylab = expression(italic(B)[italic(x)] * "/nT"))
+        main = expression(bold("Boxplot: " * italic(B)[italic(x)] * " (nT)")),
+        ylab = expression(italic(B)[italic(x)] * " (nT)"))
 draw_comma_axes(2); box()
 
 boxplot(full_merged_df$By, axes = FALSE,
-        main = expression(bold("Boxplot: " * italic(B)[italic(y)] * "/nT")),
-        ylab = expression(italic(B)[italic(y)] * "/nT"))
+        main = expression(bold("Boxplot: " * italic(B)[italic(y)] * " (nT)")),
+        ylab = expression(italic(B)[italic(y)] * " (nT)"))
 draw_comma_axes(2); box()
 
 boxplot(full_merged_df$Bz, axes = FALSE,
-        main = expression(bold("Boxplot: " * italic(B)[italic(z)] * "/nT")),
-        ylab = expression(italic(B)[italic(z)] * "/nT"))
+        main = expression(bold("Boxplot: " * italic(B)[italic(z)] * " (nT)")),
+        ylab = expression(italic(B)[italic(z)] * " (nT)"))
 draw_comma_axes(2); box()
 
 par(mfrow = c(1, 1))
@@ -532,13 +532,13 @@ for (idx in seq_along(cause_cols)) {
                       "Bx"   = bquote(bold(.(plett) * " " * tilde(italic(B))[italic(x)] %->% tilde(italic(e))[italic(H)] * " Onset Delay (" * italic(N) == .(n_p) * ")")),
                       "By"   = bquote(bold(.(plett) * " " * tilde(italic(B))[italic(y)] %->% tilde(italic(e))[italic(H)] * " Onset Delay (" * italic(N) == .(n_p) * ")")),
                       "Bz"   = bquote(bold(.(plett) * " " * tilde(italic(B))[italic(z)] %->% tilde(italic(e))[italic(H)] * " Onset Delay (" * italic(N) == .(n_p) * ")")),
-                      "VTEC" = bquote(bold(.(plett) * " " * widetilde(italic(VTEC)) %->% tilde(italic(e))[italic(H)] * " Onset Delay (" * italic(N) == .(n_p) * ")")),
+                      "VTEC" = bquote(bold(.(plett) * " " * widetilde(VTEC) %->% tilde(italic(e))[italic(H)] * " Onset Delay (" * italic(N) == .(n_p) * ")")),
                       "ap"   = bquote(bold(.(plett) * " " * italic(ap) %->% tilde(italic(e))[italic(H)] * " Onset Delay (" * italic(N) == .(n_p) * ")"))
   )
   
   boxplot(delays_sec, horizontal = TRUE, ylim = c(0, max_lag_default),
           col = "lightblue", border = "darkblue", axes = FALSE,
-          main = title_box, xlab = "Response delay/s")
+          main = title_box, xlab = "Response delay (s)")
   x_ticks <- seq(0, 14000, by = 2000)
   axis(1, at = x_ticks, labels = format(x_ticks, big.mark = ",", scientific = FALSE, trim = TRUE))
   box()
@@ -546,7 +546,7 @@ for (idx in seq_along(cause_cols)) {
   
   plot(d_dens, col = "red", lwd = 2, axes = FALSE,
        main = bquote(bold("Experimental PDF (Mean = " * .(mean_fmt) * " s, SD = " * .(sd_fmt) * " s)")),
-       xlab = "Response delay/s", ylab = expression("Probability density/s"^-1))
+       xlab = "Response delay (s)", ylab = expression("Probability density (s"^-1 * ")"))
   axis(1, at = x_ticks, labels = format(x_ticks, big.mark = ",", scientific = FALSE, trim = TRUE))
   axis(2, at = axTicks(2), labels = format(axTicks(2), scientific = FALSE, trim = TRUE))
   box()
@@ -644,7 +644,7 @@ sensitivity_df <- expand_grid(Cause_Component = cause_cols, Max_Lag_s = lag_grid
 print(sensitivity_df)
 write_csv(sensitivity_df, file.path(exp_dir, "Sensitivity_Analysis_Max_Lag.csv"))
 
-# Activity Regime Stratification: ap_max/(2 nT) >= 27 vs ap_max/(2 nT) < 27
+# Activity Regime Stratification: ap_max (2 nT) >= 27 vs ap_max (2 nT) < 27
 daily_kp_lookup <- binned_det_df %>%
   group_by(DOY_approx = DOY + 1) %>%
   summarise(Kp_daily_max = max(Kp_daily_max, na.rm = TRUE), .groups = "drop")
@@ -658,17 +658,17 @@ stratified_pairs_df <- all_linked_pairs_df %>%
       Kp_daily_max
     ),
     Regime = ifelse(Kp_daily_max >= 4,
-                    "Active/Storm ($ap_{\\max}/(2\\text{ nT}) \\ge 27$)",
-                    "Quiet ($ap_{\\max}/(2\\text{ nT}) < 27$)"),
+                    "Active/Storm ($ap_{\\max} (2\\text{ nT}) \\ge 27$)",
+                    "Quiet ($ap_{\\max} (2\\text{ nT}) < 27$)"),
     Regime_Plot = ifelse(Kp_daily_max >= 4,
-                         "Active/Storm (ap_max/(2 nT) >= 27)",
-                         "Quiet (ap_max/(2 nT) < 27)")
+                         "Active/Storm (ap_max (2 nT) >= 27)",
+                         "Quiet (ap_max (2 nT) < 27)")
   )
 
 regime_grid <- expand_grid(
   Cause_Component = factor(cause_cols, levels = cause_cols),
-  Regime          = c("Active/Storm ($ap_{\\max}/(2\\text{ nT}) \\ge 27$)",
-                      "Quiet ($ap_{\\max}/(2\\text{ nT}) < 27$)")
+  Regime          = c("Active/Storm ($ap_{\\max} (2\\text{ nT}) \\ge 27$)",
+                      "Quiet ($ap_{\\max} (2\\text{ nT}) < 27$)")
 )
 
 regime_summary_df <- regime_grid %>%
@@ -692,11 +692,11 @@ write_csv(regime_summary_df, file.path(exp_dir, "Stratified_Delay_By_ap_Regime.c
 
 df_to_metrologia_table(
   df          = regime_summary_df,
-  caption     = "Directional onset response-delay statistics stratified by GFZ planetary $ap/(2\\text{ nT})$ regime: Active/Storm days ($ap_{\\max}/(2\\text{ nT}) \\ge 27$, $61$ days) versus Quiet days ($ap_{\\max}/(2\\text{ nT}) < 27$, $303$ active days).",
+  caption     = "Directional onset response-delay statistics stratified by GFZ planetary $ap (2\\text{ nT})$ regime: Active/Storm days ($ap_{\\max} (2\\text{ nT}) \\ge 27$, $61$ days) versus Quiet days ($ap_{\\max} (2\\text{ nT}) < 27$, $303$ active days).",
   label       = "tab:Stratified_Delay_By_ap_Regime",
   tilde_vars  = TRUE,
   col_headers = c("Cause Component", "Activity Regime", "Linked Pairs",
-                  "Mean Delay/s", "SD Delay/s", "Median Delay/s", "IQR Delay/s"),
+                  "Mean Delay (s)", "SD Delay (s)", "Median Delay (s)", "IQR Delay (s)"),
   col_formats = list(
     "Cause_Component" = "string",
     "Regime"          = "raw",
@@ -834,9 +834,9 @@ p_diurnal <- ggplot(all_cps_diurnal, aes(x = UT_Hour, colour = Component, fill =
   scale_fill_discrete(guide = "none") +
   labs(
     title    = "Diurnal Density of Validated Disturbance-Onset Change Points",
-    subtitle = "Diurnal-Detrended Residuals and Continuously Monitored ap (Darwin and Kakadu, 2014)",
-    x        = "Universal Time/h",
-    y        = expression("Probability density/h"^-1),
+    subtitle = expression("Diurnal-Detrended Residuals and Continuously Monitored " * italic(ap) * " (Darwin and Kakadu, 2014)"),
+    x        = "Universal Time (h)",
+    y        = expression("Probability density (h"^-1 * ")"),
     colour   = "Series"
   ) +
   bigger_theme
@@ -855,9 +855,9 @@ p_violin <- ggplot(all_linked_pairs_df, aes(x = Cause_Component, y = delay_sec /
   scale_y_continuous(limits = c(0, 260), breaks = seq(0, 240, by = 30), labels = label_comma()) +
   labs(
     title    = expression(bold("Distribution of GPS Positioning Error (" * tilde(italic(e))[italic(H)] * ") Onset Response Delays")),
-    subtitle = "Across Cause Components Including Continuously Monitored ap (Darwin and Kakadu, 2014)",
+    subtitle = expression("Across Cause Components Including Continuously Monitored " * italic(ap) * " (Darwin and Kakadu, 2014)"),
     x        = "Cause component (validated onset source)",
-    y        = "Response delay/min"
+    y        = "Response delay (min)"
   ) +
   bigger_theme +
   theme(
@@ -882,8 +882,8 @@ p_dens <- ggplot(all_linked_pairs_df, aes(x = delay_sec, colour = Cause_Componen
   labs(
     title    = expression(bold("Experimental PDFs of GPS Positioning Error (" * tilde(italic(e))[italic(H)] * ") Onset Response Delays")),
     subtitle = "Compared Against Uniform Reference Baseline (Dashed Line)",
-    x        = "Response delay/s",
-    y        = expression("Probability density/s"^-1),
+    x        = "Response delay (s)",
+    y        = expression("Probability density (s"^-1 * ")"),
     colour   = "Cause Component"
   ) +
   bigger_theme +
@@ -899,7 +899,7 @@ ggsave(pdfs_pdf, plot = p_dens, width = 11.5, height = 7, device = cairo_pdf)
 ggsave(file.path(exp_dir, "Combined_Delay_PDFs_All_Components.png"), plot = p_dens, width = 11.5, height = 7, dpi = 300)
 copy_to_definitions(pdfs_pdf)
 
-# Sensitivity Analysis Curves (Linking Rate/% & Mean Delay/min vs Max Lag x/h)
+# Sensitivity Analysis Curves (Linking Rate (%) & Mean Delay (min) vs Max Lag x (h))
 p_sens1 <- ggplot(sensitivity_df, aes(x = Max_Lag_Hours, y = Match_Rate_Pct, colour = Cause_Component, group = Cause_Component)) +
   geom_line(linewidth = 1.2) +
   geom_point(size = 3.5) +
@@ -908,8 +908,8 @@ p_sens1 <- ggplot(sensitivity_df, aes(x = Max_Lag_Hours, y = Match_Rate_Pct, col
   scale_colour_discrete(labels = parse_math_labels) +
   labs(
     title  = expression(bold("Sensitivity of CP Linking Rate to Max Allowed Lag " * italic(x))),
-    x      = expression("Maximum allowed lag " * italic(x) * "/h"),
-    y      = "Linked onset pairs/%",
+    x      = expression("Maximum allowed lag " * italic(x) * " (h)"),
+    y      = "Linked onset pairs (%)",
     colour = "Cause"
   ) +
   bigger_theme
@@ -922,8 +922,8 @@ p_sens2 <- ggplot(sensitivity_df, aes(x = Max_Lag_Hours, y = Mean_Delay_s / 60, 
   scale_colour_discrete(labels = parse_math_labels) +
   labs(
     title  = expression(bold("Sensitivity of Mean Response Delay to Max Allowed Lag " * italic(x))),
-    x      = expression("Maximum allowed lag " * italic(x) * "/h"),
-    y      = "Arithmetic mean delay/min",
+    x      = expression("Maximum allowed lag " * italic(x) * " (h)"),
+    y      = "Arithmetic mean delay (min)",
     colour = "Cause"
   ) +
   bigger_theme
@@ -934,21 +934,21 @@ ggsave(sens_pdf, plot = p_sens_combined, width = 15.5, height = 6.2, device = ca
 ggsave(file.path(exp_dir, "Sensitivity_Analysis_Max_Lag_Plot.png"), plot = p_sens_combined, width = 15.5, height = 6.2, dpi = 300)
 copy_to_definitions(sens_pdf)
 
-# Stratified Boxplot by Geomagnetic Activity Regime (ap_max/(2 nT) >= 27 vs ap_max/(2 nT) < 27)
+# Stratified Boxplot by Geomagnetic Activity Regime (ap_max (2 nT) >= 27 vs ap_max (2 nT) < 27)
 p_strat <- ggplot(stratified_pairs_df, aes(x = Cause_Component, y = delay_sec / 60, fill = Regime_Plot)) +
   geom_boxplot(position = position_dodge(0.8), width = 0.65, alpha = 0.85, colour = "black") +
   scale_x_discrete(labels = parse_math_labels) +
   scale_y_continuous(labels = label_comma()) +
   scale_fill_discrete(
     labels = c(
-      "Active/Storm (ap_max/(2 nT) >= 27)" = expression("Active/Storm (" * italic(ap)[max] / "(2 nT)" >= 27 * ")"),
-      "Quiet (ap_max/(2 nT) < 27)"         = expression("Quiet (" * italic(ap)[max] / "(2 nT)" < 27 * ")")
+      "Active/Storm (ap_max (2 nT) >= 27)" = expression("Active/Storm (" * italic(ap)[max] * " (2 nT)" >= 27 * ")"),
+      "Quiet (ap_max (2 nT) < 27)"         = expression("Quiet (" * italic(ap)[max] * " (2 nT)" < 27 * ")")
     )
   ) +
   labs(
     title = expression(bold("GPS Positioning Error (" * tilde(italic(e))[italic(H)] * ") Response Delays by Planetary Activity Regime")),
     x     = "Cause component",
-    y     = "Response delay/min",
+    y     = "Response delay (min)",
     fill  = expression(bold("GFZ " * italic(ap) * " Regime"))
   ) +
   bigger_theme +

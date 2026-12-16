@@ -1,7 +1,7 @@
 # Clear environment
 rm(list = ls())
 
-## LaTeX Table Generation Script for Metrologia submission (strict Quantity/unit headings)
+## LaTeX Table Generation Script (strict Quantity (unit) headings)
 
 library(tidyverse)
 filter <- dplyr::filter
@@ -32,7 +32,7 @@ format_latex_var <- function(val) {
     val_chr == "Bx"   ~ "$\\tilde{B}_x$",
     val_chr == "By"   ~ "$\\tilde{B}_y$",
     val_chr == "Bz"   ~ "$\\tilde{B}_z$",
-    val_chr == "VTEC" ~ "$\\widetilde{VTEC}$",
+    val_chr == "VTEC" ~ "$\\widetilde{\\mathrrm{VTEC}}$",
     val_chr == "ap"   ~ "$ap$",
     val_chr == "Kp"   ~ "$Kp$",
     TRUE              ~ str_replace_all(val_chr, "_", " ")
@@ -70,12 +70,12 @@ df_to_iop_table <- function(df, caption = "Table Caption", label = "tab:my_label
   latex_output <- sprintf(
     "\\begin{table}
 \\caption{%s}\\label{%s}
-\\begin{tabular}{%s}
-\\hline
+\\begin{tabular}{@{}%s@{}}
+\\toprule
 %s \\\\
-\\hline
+\\midrule
 %s
-\\hline
+\\botrule
 \\end{tabular}
 \\end{table}",
     caption, label, col_spec, headers, paste0(rows, collapse = "\n")
@@ -99,8 +99,8 @@ df_to_iop_table(
     select(Cause_Component, Onset_CPs, Median_CI95_Width_s, N_Pairs, Arithmetic_Mean_s, Std_Deviation_s, Min_s),
   caption = "Validated onset change points ($M_C$), median posterior CI95 width ($W_{95\\%}/\\text{s}$), linked onset pairs ($N_{\\text{obs}}$), arithmetic mean, SD, and Min of GPS $\\tilde{e}_H$ onset response delays ($\\tau_{1,C} \\to \\tau_{1,E}$, $x = 14,400\\text{ s}$).",
   label = "tab:Response_Delay_Summary_Statistics_300_1",
-  col_headers = c("Cause Component", "Onset CPs", "Median CI95 Width/s",
-                  "Linked Pairs", "Arithmetic Mean/s", "SD/s", "Min/s"),
+  col_headers = c("Cause Component", "Onset CPs", "Median CI95 Width (s)",
+                  "Linked Pairs", "Arithmetic Mean (s)", "SD (s)", "Min (s)"),
   col_formats = list(
     "Cause_Component"     = "string",
     "Onset_CPs"           = "integer",
@@ -118,7 +118,7 @@ df_to_iop_table(
     select(Cause_Component, Q1_s, Median_s, Q3_s, Max_s, IQR_s),
   caption = "Q1, median, Q3, Max, and IQR of directional onset response delays ($\\tau_{1,C} \\to \\tau_{1,E}$, $x = 14,400\\text{ s}$) for the 2014 Darwin-Kakadu dataset.",
   label = "tab:Response_Delay_Summary_Statistics_300_2",
-  col_headers = c("Cause Component", "Q1/s", "Median/s", "Q3/s", "Max/s", "IQR/s"),
+  col_headers = c("Cause Component", "Q1 (s)", "Median (s)", "Q3 (s)", "Max (s)", "IQR (s)"),
   col_formats = list(
     "Cause_Component" = "string",
     "Q1_s"            = "%.2f",
